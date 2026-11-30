@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Event, Project, Task } from "../../src/lib/db/schema";
-import { groupProjects, isEmptyActiveProject, planProjectMove, planTaskMove, summarize, tasksByProject, upcomingEvents } from "../../src/lib/project-board";
+import { NO_PROJECT, columnDropTarget, groupProjects, looseTasks, isEmptyActiveProject, planProjectMove, planTaskMove, summarize, tasksByProject, upcomingEvents } from "../../src/lib/project-board";
 
 const t = (id: string, over: Partial<Task> = {}): Task => ({
   id, ownerId: "u", projectId: "p1", title: id, description: "", status: "To do", important: null, urgent: null,
@@ -121,5 +121,23 @@ describe("upcomingEvents", () => {
       e("yesterday", { allDay: true, start: "2026-11-18", end: "2026-11-19" }),
     ];
     expect(upcomingEvents(events, tasks, "none", now, "UTC").map((x) => x.id)).toEqual(["standalone", "loose-block"]);
+  });
+});
+
+describe("loose tasks panel", () => {
+  it("a loose task dropped on a column of project A joins A with that status", () => {
+    expect(columnDropTarget("A", "To do")).toEqual({ projectId: "A", status: "To do" });
+    expect(columnDropTarget(NO_PROJECT, "Done")).toEqual({ projectId: null, status: "Done" });
+  });
+  it("lists only live, not-done tasks with no project, newest first, filtered by title", () => {
+    const tasks = [
+      t("old", { projectId: null, createdAt: new Date("2026-01-01") as never }),
+      t("new", { projectId: null, createdAt: new Date("2026-02-01") as never }),
+      t("done", { projectId: null, status: "Done" }),
+      t("gone", { projectId: null, archivedAt: new Date() as never }),
+      t("owned"),
+    ];
+    expect(looseTasks(tasks).map((x) => x.id)).toEqual(["new", "old"]);
+    expect(looseTasks(tasks, "OL").map((x) => x.id)).toEqual(["old"]);
   });
 });

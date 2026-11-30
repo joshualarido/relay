@@ -12,13 +12,14 @@ import type { Event, Project, Task } from "@/lib/db/schema";
 import type { DeletionPreview } from "@/lib/lifecycle";
 import { isShortcutBlocked } from "@/lib/screens";
 import { dateInTimezone } from "@/lib/dates";
-import { NO_PROJECT, groupProjects, planProjectMove, planTaskMove, summarize, tasksByProject, upcomingEvents, type Summary } from "@/lib/project-board";
+import { NO_PROJECT, columnDropTarget, groupProjects, planProjectMove, planTaskMove, summarize, tasksByProject, upcomingEvents, type Summary } from "@/lib/project-board";
 import { notifyMutation } from "../mutation-notice";
 import { useProjectCompletion } from "../project-completion";
 import { useConfirmation, useRecurrenceScopeDialog } from "../confirm-dialog";
 import { ProjectList } from "./project-list";
 import { TaskBoard } from "./board";
 import { DetailSheet } from "./detail-sheet";
+import { UnassignedPanel } from "./unassigned-panel";
 import { useWorkspace } from "../workspace-store";
 import { DragMomentum } from "../drag-momentum";
 import {
@@ -37,7 +38,7 @@ import {
 type TaskTarget = { projectId: string | null; status: Task["status"]; index?: number };
 type DragData =
   | { type: "task"; task: Task } | { type: "project"; project: Project }
-  | { type: "column"; status: Task["status"] } | { type: "target"; key: string } | { type: "group"; status: Project["status"] };
+  | { type: "column"; status: Task["status"]; projectKey: string } | { type: "target"; key: string } | { type: "group"; status: Project["status"] };
 
 export type BoardApi = ReturnType<typeof useBoardState>;
 const BoardContext = createContext<BoardApi | null>(null);
@@ -77,6 +78,8 @@ function useBoardState({ projects: serverProjects, tasks: allServerTasks, events
   const [instant, setInstant] = useState(false);
   const [completing, setCompleting] = useState<string | null>(null);
   const [projectSheet, setProjectSheet] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [panelNote, setPanelNote] = useState("");
   const { reviewCompletion, confirmation: completionDialog } = useProjectCompletion();
   const { confirm, confirmation: confirmDialog } = useConfirmation();
   const { askScope, scopeDialog } = useRecurrenceScopeDialog();
@@ -284,6 +287,13 @@ function useBoardState({ projects: serverProjects, tasks: allServerTasks, events
     scheduleTask: (taskId: string) => router.push(`/calendar?schedule=1&task=${taskId}`),
     archiveTask,
     deleteTask: (t: Task) => remove("task", t.id, t.title), deleteProject: (p: Project) => remove("project", p.id, p.name),
+    panelOpen, panelNote, setPanelNote,
+    /** Loose tasks need a project to join; on the No project board, explain instead of opening. */
+    togglePanel: (open?: boolean) => {
+      const next = open ?? !panelOpen;
+      if (next && selectedKey === NO_PROJECT) { setPanelNote("Open a project to assign loose tasks to it."); return; }
+      setPanelNote(""); setPanelOpen(next);
+    },
     dialogs: <>{completionDialog}{confirmDialog}{scopeDialog}</>,
   };
 }
@@ -297,6 +307,7 @@ export function ProjectsView(props: Props) {
   const [active, setActive] = useState<DragData | null>(null);
   const [touchDrag, setTouchDrag] = useState(false);
   const [creating, setCreating] = useState(false);
+  const closePanel = () => board.togglePanel(false);
   const dragOriginRef = useRef<Element | null>(null);
   const dragWasTouchRef = useRef(false);
   const cleanupSuppressRef = useRef<(() => void) | null>(null);
@@ -323,6 +334,7 @@ export function ProjectsView(props: Props) {
       }
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       const key = e.key.toLowerCase();
+      if (key === "s") { e.preventDefault(); board.togglePanel(); return; }
       if (key !== "e" && key !== "x") return;
       const card = document.activeElement?.closest<HTMLElement>("[data-task-card]");
       const taskId = card?.dataset.taskCard;
@@ -391,7 +403,7 @@ export function ProjectsView(props: Props) {
       if (to.type === "task") {
         const column = (board.byProject.get(projectKey(to.task.projectId)) ?? []).filter((t) => t.status === to.task.status);
         target = { projectId: to.task.projectId, status: to.task.status, index: column.findIndex((t) => t.id === to.task.id) };
-      } else if (to.type === "column") target = { projectId: task.projectId, status: to.status };
+      } else if (to.type === "column") target = columnDropTarget(to.projectKey, to.status);
       else if (to.type === "target") {
         const projectId = to.key === NO_PROJECT ? null : to.key;
         if (projectId === task.projectId) return;
@@ -401,6 +413,10 @@ export function ProjectsView(props: Props) {
       }
       if (!target) return;
       const column = (board.byProject.get(projectKey(target.projectId)) ?? []).filter((t) => t.status === target.status);
+      if (target.projectId !== task.projectId) {
+        const name = board.projects.find((p) => p.id === target.projectId)?.name ?? "No project";
+        return void board.moveTask(task.id, target, `Moved to ${name}.`, true);
+      }
       if (target.status === task.status && (target.index ?? column.length - 1) === column.findIndex((t) => t.id === task.id)) return;
       void board.moveTask(task.id, target, target.status === task.status ? "Order saved." : `Moved to ${target.status}.`, true);
     } else if (from.type === "project") {
@@ -422,6 +438,7 @@ export function ProjectsView(props: Props) {
         <ProjectList creating={creating} setCreating={setCreating} dragging={active?.type ?? null} />
         <TaskBoard dragging={active?.type ?? null} reduce={Boolean(reduce)} />
       </div>
+      {board.panelOpen && board.selectedKey !== NO_PROJECT && <UnassignedPanel dragActive={active !== null} onClose={closePanel} />}
       <DragOverlay dropAnimation={reduce ? null : DROP_ANIMATION}>
         {active?.type === "task" ? (
           <DragMomentum>

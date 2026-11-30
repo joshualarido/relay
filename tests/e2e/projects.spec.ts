@@ -434,3 +434,87 @@ test("mobile add: form submit creates project and tasks, shows Add button, and k
   await expect(addInput).toHaveValue("");
   await expect(addInput).toBeFocused();
 });
+
+async function setupLoose(request: import("@playwright/test").APIRequestContext, baseURL: string, label: string) {
+  const headers = { origin: baseURL };
+  const stamp = crypto.randomUUID().slice(0, 6);
+  const post = async <T,>(path: string, data: object) => (await (await request.post(path, { headers, data: { ...data, mutationId: crypto.randomUUID() } })).json()) as T;
+  const project = await post<{ id: string; name: string }>("/api/projects", { name: `${label} Proj ${stamp}`, status: "Active", position: 0 });
+  const owned = await post<{ id: string; title: string }>("/api/tasks", { title: `${label} Owned ${stamp}`, projectId: project.id, status: "To do", position: 0 });
+  const loose1 = await post<{ id: string; title: string }>("/api/tasks", { title: `${label} Loose A ${stamp}`, projectId: null, status: "To do", position: 0 });
+  const loose2 = await post<{ id: string; title: string }>("/api/tasks", { title: `${label} Loose B ${stamp}`, projectId: null, status: "To do", position: 1 });
+  return { project, owned, loose1, loose2 };
+}
+
+test("S panel: loose tasks drag onto a column, persist, Esc closes, S ignored in inputs", async ({ page, request, baseURL }, info) => {
+  test.skip(info.project.name === "mobile", "Desktop spec");
+  const { project, owned, loose1, loose2 } = await setupLoose(request, baseURL!, "Panel");
+  await page.goto(`/projects?project=${project.id}`);
+  await expect(page.locator(".board-title")).toHaveText(project.name);
+
+  // S typed in an input does nothing.
+  await column(page, "To do").getByLabel("Add task to To do").fill("s");
+  await expect(page.locator("[data-unassigned-panel]")).toHaveCount(0);
+  await column(page, "To do").getByLabel("Add task to To do").press("Escape");
+
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("s");
+  const panel = page.getByRole("region", { name: "Loose tasks" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText(loose1.title, { exact: true })).toBeVisible();
+  await expect(panel.getByText(loose2.title, { exact: true })).toBeVisible();
+  await expect(panel.getByText(owned.title, { exact: true })).toHaveCount(0);
+
+  await drag(page, panel.locator(`[data-unassigned-item="${loose1.id}"]`), column(page, "Done"));
+  await expect(column(page, "Done").getByRole("button", { name: loose1.title, exact: true })).toBeVisible();
+  await expect(panel.getByText(loose1.title, { exact: true })).toHaveCount(0);
+  await expect(panel).toBeVisible(); // stays open for the next one
+
+  // Keyboard: Enter assigns the selected task to the open project (To do).
+  await panel.focus();
+  await page.keyboard.press("Enter");
+  await expect(column(page, "To do").getByRole("button", { name: loose2.title, exact: true })).toBeVisible();
+  await expect(panel.getByText(loose2.title, { exact: true })).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+
+  await page.reload();
+  await expect(column(page, "Done").getByRole("button", { name: loose1.title, exact: true })).toBeVisible();
+  await expect(column(page, "To do").getByRole("button", { name: loose2.title, exact: true })).toBeVisible();
+});
+
+test("mobile S panel: header button opens it, long-press drag and per-row button assign", async ({ page, request, baseURL }, info) => {
+  test.skip(info.project.name !== "mobile", "Mobile spec");
+  const { project, loose1, loose2 } = await setupLoose(request, baseURL!, "Phone");
+  await page.goto(`/projects?project=${project.id}`);
+  await expect(page.locator(".board-title")).toHaveText(project.name);
+  await page.getByRole("button", { name: "Loose tasks", exact: true }).tap();
+  const panel = page.getByRole("region", { name: "Loose tasks" });
+  await expect(panel).toBeVisible();
+
+  // Long-press drag from the panel onto the To do column.
+  const cdp = await page.context().newCDPSession(page);
+  const a = (await panel.locator(`[data-unassigned-item="${loose1.id}"]`).boundingBox())!;
+  const b = (await column(page, "To do").locator("h2").boundingBox())!;
+  const start = { x: Math.round(a.x + a.width / 2), y: Math.round(a.y + a.height / 2) };
+  const end = { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) };
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...start, id: 1 }] });
+  await page.waitForTimeout(320);
+  await expect(page.locator('[data-drag-ghost="true"][data-touch-picked="true"]')).toBeVisible();
+  for (let i = 1; i <= 12; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: Math.round(start.x + ((end.x - start.x) * i) / 12), y: Math.round(start.y + ((end.y - start.y) * i) / 12), id: 1 }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(column(page, "To do").getByRole("button", { name: loose1.title, exact: true })).toBeVisible();
+  await expect(panel.getByText(loose1.title, { exact: true })).toHaveCount(0);
+  await cdp.detach();
+
+  // Per-row button: no drag needed.
+  await panel.getByRole("button", { name: `Add ${loose2.title} to ${project.name}` }).tap();
+  await expect(column(page, "To do").getByRole("button", { name: loose2.title, exact: true })).toBeVisible();
+  await expect(panel.getByText(loose2.title, { exact: true })).toHaveCount(0);
+
+  await expect(panel.getByText(loose2.title, { exact: true })).toHaveCount(0);
+});

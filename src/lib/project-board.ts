@@ -122,3 +122,16 @@ export function upcomingEvents(events: Event[], tasks: Task[], key: string, now:
 }
 
 const eventStart = (e: Event, timezone: string) => e.allDay ? `${e.start}T00:00` : new Date(e.start).toLocaleString("sv-SE", { timeZone: timezone }).replace(" ", "T");
+
+/** Live tasks with no project that are not Done, newest first, filtered by title. */
+export function looseTasks(tasks: Task[], query = "") {
+  const q = query.trim().toLowerCase();
+  return tasks
+    .filter((t) => t.projectId === null && !t.archivedAt && t.status !== "Done" && (!q || t.title.toLowerCase().includes(q)))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+/** A task dropped on a column joins the column's project (the open board), with that column's status. */
+export function columnDropTarget(columnKey: string, status: Task["status"]) {
+  return { projectId: columnKey === NO_PROJECT ? null : columnKey, status };
+}

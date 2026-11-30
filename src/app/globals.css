@@ -1414,3 +1414,12 @@ body.is-touch-card-dragging .project-row { touch-action: none; }
   .today-row.queue-row .task-type-pill { grid-column: 3; justify-self: start; margin-left: 0; }
   .today-row.queue-row .today-row-body { gap: 2px 8px; }
 }
+
+/* Loose tasks panel on Projects (S): reuses the Schedule panel; rows long-press drag, so the list can still scroll. */
+.unassigned-hint { margin: 0; font-size: .75rem; }
+.unassigned-row { display: flex; align-items: center; gap: 4px; }
+.unassigned-row .schedule-item { flex: 1; min-width: 0; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
+.unassigned-row .schedule-item[data-dragging=true] { opacity: .4; }
+.unassigned-add { flex-shrink: 0; }
+.board-note { margin: 0; }
+.unassigned-count { margin-left: 6px; font-weight: 400; font-size: .75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }

@@ -8,7 +8,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { DRAG_TOUCH_HOLD_MS, SORT_TRANSITION, splitDragListeners, withFade } from "../drag-feel";
 import { CSS } from "@dnd-kit/utilities";
 import { Temporal } from "temporal-polyfill";
-import { AlertCircle, Archive, ArrowDown, ArrowUp, CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, CircleDot, Clock, FolderInput, GripVertical, PanelRight, RotateCcw, Star } from "lucide-react";
+import { AlertCircle, Archive, ArrowDown, ArrowUp, CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, CircleDot, Clock, FolderInput, GripVertical, Inbox, PanelRight, RotateCcw, Star } from "lucide-react";
 import type { Event, Project, Task } from "@/lib/db/schema";
 import { NO_PROJECT, isEmptyActiveProject, taskColumns, taskDeadline } from "@/lib/project-board";
 import { dateInTimezone } from "@/lib/dates";
@@ -187,7 +187,8 @@ function AddTask({ status }: { status: Task["status"] }) {
 }
 
 function Column({ status, tasks, dragging, reduce }: { status: Task["status"]; tasks: Task[]; dragging: string | null; reduce: boolean }) {
-  const { setNodeRef, isOver } = useDroppable({ id: `column:${status}`, data: { type: "column", status } });
+  const board = useBoard();
+  const { setNodeRef, isOver } = useDroppable({ id: `column:${status}`, data: { type: "column", status, projectKey: board.selectedKey } });
   const id = `column-${status.replace(" ", "-").toLowerCase()}`;
   return <section ref={setNodeRef} className="task-column" aria-labelledby={id} data-over={dragging === "task" && isOver}>
     <h2 id={id}>{status}<Count n={tasks.length} /></h2>
@@ -245,6 +246,8 @@ export function TaskBoard({ dragging, reduce }: { dragging: string | null; reduc
           ? <InlineText value={project.name} label="project name" required onSave={(name) => board.patchProject(project, { name }, "Project renamed.")} />
           : "No project"}</h2>
         <span className="board-progress">{summary.done} of {summary.total} done</span>
+        {project && <button type="button" className="icon-button" data-unassigned-toggle aria-label="Loose tasks" aria-pressed={board.panelOpen}
+          title="Assign loose tasks (S)" onClick={() => board.togglePanel()}><Inbox size={16} aria-hidden="true" /></button>}
         {project && <MoreMenu label={`Actions for ${project.name}`} entries={projectMenu(board, project)} />}
       </div>
       {project && <>
@@ -261,6 +264,7 @@ export function TaskBoard({ dragging, reduce }: { dragging: string | null; reduc
       <li key={e.id}><Link href={`/calendar?event=${e.id}&date=${e.allDay ? e.start : dateInTimezone(e.start, board.timezone)}`}>
         <CalendarClock size={14} aria-hidden="true" /><span className="event-title">{e.title}</span><span className="muted">{eventWhen(e, board.timezone)}</span>
       </Link></li>)}</ul>}
+    {board.panelNote && <p role="status" className="muted text-sm board-note">{board.panelNote}</p>}
     {board.error && <p role="alert" className="error-message board-error">{board.error}</p>}
     <div className="task-columns">{taskColumns.map((status) =>
       <Column key={`${board.selectedKey}-${status}`} status={status} tasks={tasks.filter((t) => t.status === status)} dragging={dragging} reduce={reduce} />)}</div>

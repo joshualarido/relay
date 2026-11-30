@@ -37,6 +37,7 @@ const GROUPS: { heading: string; rows: { keys: string[]; label: string }[] }[] =
       { keys: ["E"], label: "Edit focused task" },
       { keys: ["X"], label: "Complete or reopen focused task" },
       { keys: ["S"], label: "Schedule mode (on Calendar)" },
+      { keys: ["S"], label: "Assign loose tasks (on Projects)" },
       { keys: ["↑", "↓"], label: "Move through list or panel" },
       { keys: ["?"], label: "Show keyboard shortcuts" },
     ],
