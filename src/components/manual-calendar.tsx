@@ -39,11 +39,16 @@ import {
   buildEventResizeEnd,
   buildProjectDropAction,
   buildTaskDropAction,
+  dayBusyRanges,
+  hhmmToMinutes,
   moveInstantToDate,
+  nextCalendarDate,
+  rangeToInstants,
   type ScheduleDropTarget,
 } from "@/lib/calendar-schedule";
 import { CalendarPlus, ChevronLeft, ChevronRight, CircleCheck, Clock, Flag, Repeat, SlidersHorizontal } from "lucide-react";
 import { Button } from "./ui/button";
+import { TimeRuler } from "./time-ruler";
 import { useRecurrenceScopeDialog } from "./confirm-dialog";
 import { notifyMutation } from "./mutation-notice";
 import { SchedulePanel, type ScheduleItem } from "./schedule-panel";
@@ -193,6 +198,57 @@ export function ManualCalendar({
     return next;
   }, []);
 
+  // Time ruler: opens after an event lands on a day as all-day, so a time can be painted on right away.
+  const [ruler, setRuler] = useState<{ eventId: string; title: string; date: string; point: { x: number; y: number } | null } | null>(null);
+  const openRuler = useCallback((ev: Event) => {
+    if (!ev.allDay || !ev.start || ev.recurrenceRule) return;
+    setRuler({ eventId: ev.id, title: ev.title, date: ev.start.slice(0, 10), point: lastPointerRef.current });
+  }, []);
+  function rulerWindow(date: string) {
+    const win = resolveDayWorkingWindow(date, workingHours, workingHoursOverrides[date]);
+    return win.enabled ? { start: hhmmToMinutes(win.start), end: hhmmToMinutes(win.end) } : { start: 9 * 60, end: 18 * 60 };
+  }
+  async function saveRulerTime(fields: { start: string; end: string; allDay: boolean }, message: string) {
+    const target = ruler;
+    setRuler(null);
+    if (!target) return;
+    const key = `event:${target.eventId}`;
+    setError("");
+    setBusyCount((c) => c + 1);
+    const before = latestRef.current.events;
+    try {
+      await enqueueRecord(key, async () => {
+        const current = latestRef.current.events.find((e) => e.id === target.eventId);
+        if (!current) return;
+        setEvents((prev) => {
+          const next = prev.map((e) => (e.id === current.id ? { ...e, ...fields, timezone } : e));
+          latestRef.current = { ...latestRef.current, events: next };
+          return next;
+        });
+        const response = await fetch(`/api/events/${current.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...fields, timezone, expectedRevision: current.revision, mutationId: crypto.randomUUID() }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not set the time.");
+        setEvents((prev) => {
+          const next = prev.map((e) => (e.id === current.id ? (result as Event) : e));
+          latestRef.current = { ...latestRef.current, events: next };
+          return next;
+        });
+        notifyMutation(response, () => router.refresh(), { message });
+        router.refresh();
+      });
+    } catch (failure) {
+      setEvents(before);
+      latestRef.current = { ...latestRef.current, events: before };
+      setError(failure instanceof Error ? failure.message : "Could not set the time. The event is unchanged.");
+    } finally {
+      setBusyCount((c) => Math.max(0, c - 1));
+    }
+  }
+
   // View & date state
   const paramView = VIEW_PARAM_MAP[(params.get("view") ?? "").toLowerCase()];
   const [view, setView] = useState<ViewName>(paramView ?? "Week");
@@ -230,7 +286,7 @@ export function ManualCalendar({
       ref.current?.getApi().changeView(VIEWS[next]);
       updateUrl((q) => q.set("view", next.toLowerCase()));
     },
-    [updateUrl],
+    [setView, updateUrl],
   );
 
   // Track last pointer position for opening Schedule panel near cursor
@@ -303,7 +359,7 @@ export function ManualCalendar({
     function onPointerDown(e: PointerEvent) {
       const target = e.target as HTMLElement | null;
       if (!target) return;
-      if (target.closest(".schedule-panel")) return;
+      if (target.closest(".schedule-panel, .time-ruler")) return;
       if (scheduleBtnRef.current?.contains(target)) return;
       closeSchedule();
     }
@@ -581,6 +637,7 @@ export function ManualCalendar({
               });
             } else {
               commit({ events: put(latestRef.current.events, result as Event) });
+              openRuler(result as Event);
             }
           } else commit({ projects: put(latestRef.current.projects, result as Project) });
           notifyMutation(response, () => router.refresh(), { message: `${labels[kind]} moved.` });
@@ -593,7 +650,7 @@ export function ManualCalendar({
         setBusyCount((c) => Math.max(0, c - 1));
       }
     },
-    [askScope, enqueueRecord, router, setEvents, setProjects, setTasks, timezone],
+    [askScope, enqueueRecord, openRuler, router, setEvents, setProjects, setTasks, timezone],
   );
 
   // Toss a calendar card onto the unschedule drop zone: clear its date via the existing clear-schedule path.
@@ -846,6 +903,7 @@ export function ManualCalendar({
               latestRef.current = { ...latestRef.current, events: next };
               return next;
             });
+            openRuler(result as Event);
             setScheduleAnnouncement(`Scheduled "${item.title}".`);
             notifyMutation(response, () => router.refresh(), { message: `Scheduled "${item.title}".` });
           } else if ("deadline" in action.payload) {
@@ -878,7 +936,7 @@ export function ManualCalendar({
         setBusyCount((c) => Math.max(0, c - 1));
       }
     },
-    [enqueueRecord, highlightedTaskId, router, setEvents, setProjects, setTasks, timezone],
+    [enqueueRecord, highlightedTaskId, openRuler, router, setEvents, setProjects, setTasks, timezone],
   );
 
   // Pick up an item (keyboard or tap-to-place)
@@ -1556,6 +1614,12 @@ export function ManualCalendar({
         )}
       </AnimatePresence>
 
+      {ruler && <TimeRuler key={`${ruler.eventId}:${ruler.date}`} title={ruler.title} point={ruler.point}
+        busy={dayBusyRanges(events, ruler.date, timezone, ruler.eventId)}
+        window={rulerWindow(ruler.date)}
+        onCommit={(start, end) => void saveRulerTime({ ...rangeToInstants(ruler.date, start, end, timezone), allDay: false }, "Time set.")}
+        onAllDay={() => void saveRulerTime({ start: ruler.date, end: nextCalendarDate(ruler.date), allDay: true }, "Set to all day.")}
+        onClose={() => setRuler(null)} />}
       {cardDrag.ghostNode}
       {scopeDialog}
 

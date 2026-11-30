@@ -343,3 +343,60 @@ export function buildInlineEventPayload(input: {
     taskId: null,
   };
 }
+
+/* ---- Time ruler (events): minutes since local midnight ---- */
+
+export type MinuteRange = { start: number; end: number };
+
+/** Round to the nearest step (default 15 minutes). */
+export function snapMinutes(minutes: number, step = 15): number {
+  return Math.round(minutes / step) * step;
+}
+
+/** "HH:MM" to minutes since midnight. */
+export function hhmmToMinutes(value: string): number {
+  const [h, m] = value.split(":").map(Number);
+  return h * 60 + m;
+}
+
+/** Earliest start inside `window` where `minutes` fit without overlapping a busy range (adjacent is fine). */
+export function firstFreeSlot(busy: readonly MinuteRange[], window: MinuteRange, minutes: number, step = 15): number | null {
+  const sorted = [...busy].sort((a, b) => a.start - b.start);
+  for (let start = window.start; start + minutes <= window.end; start += step) {
+    const end = start + minutes;
+    const clash = sorted.find((b) => b.start < end && b.end > start);
+    if (!clash) return start;
+    // Jump past the clash, back onto the step grid.
+    start = Math.ceil(clash.end / step) * step - step;
+  }
+  return null;
+}
+
+/** Local minutes on `date` in `timezone` to instants. End past midnight is clamped to 23:59 that day. */
+export function rangeToInstants(date: string, start: number, end: number, timezone: string): { start: string; end: string } {
+  dateOnlySchema.parse(date);
+  const day = Temporal.PlainDate.from(date);
+  const at = (m: number) => {
+    const clamped = Math.max(0, Math.min(m, 23 * 60 + 59));
+    return day.toZonedDateTime({ timeZone: timezone, plainTime: Temporal.PlainTime.from({ hour: Math.floor(clamped / 60), minute: clamped % 60 }) }).toInstant().toString();
+  };
+  return { start: at(start), end: at(Math.max(end, start + 1)) };
+}
+
+/** Busy minute ranges on `date` from timed events (all-day and undated events are not busy time). */
+export function dayBusyRanges(events: readonly Pick<Event, "id" | "start" | "end" | "allDay" | "deletedAt">[], date: string, timezone: string, excludeId?: string): MinuteRange[] {
+  const dayStart = Temporal.PlainDate.from(date).toZonedDateTime({ timeZone: timezone });
+  const dayEnd = dayStart.add({ days: 1 });
+  const ranges: MinuteRange[] = [];
+  for (const e of events) {
+    if (e.id === excludeId || e.deletedAt || e.allDay || !e.start || !e.end) continue;
+    const s = Temporal.Instant.from(new Date(e.start).toISOString()).toZonedDateTimeISO(timezone);
+    const en = Temporal.Instant.from(new Date(e.end).toISOString()).toZonedDateTimeISO(timezone);
+    if (Temporal.ZonedDateTime.compare(en, dayStart) <= 0 || Temporal.ZonedDateTime.compare(s, dayEnd) >= 0) continue;
+    // Wall-clock minutes, so a DST day still lines up with the ruler's labels.
+    const startMin = Temporal.ZonedDateTime.compare(s, dayStart) < 0 ? 0 : s.hour * 60 + s.minute;
+    const endMin = Temporal.ZonedDateTime.compare(en, dayEnd) >= 0 ? 24 * 60 : en.hour * 60 + en.minute;
+    ranges.push({ start: startMin, end: endMin });
+  }
+  return ranges;
+}

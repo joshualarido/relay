@@ -210,3 +210,26 @@ describe("dropping a timed event onto a day", () => {
     expect(action.payload).toMatchObject({ start: "2026-11-26T03:00:00Z", end: "2026-11-26T04:30:00Z", allDay: false });
   });
 });
+
+describe("time ruler helpers", () => {
+  it("snaps to 15 minutes", async () => {
+    const { snapMinutes } = await import("@/lib/calendar-schedule");
+    expect(snapMinutes(607)).toBe(600);
+    expect(snapMinutes(608)).toBe(615);
+  });
+  it("finds the first free slot around overlapping and adjacent events", async () => {
+    const { firstFreeSlot } = await import("@/lib/calendar-schedule");
+    const win = { start: 540, end: 1080 };
+    expect(firstFreeSlot([], win, 60)).toBe(540);
+    expect(firstFreeSlot([{ start: 540, end: 600 }], win, 60)).toBe(600); // adjacent is fine
+    expect(firstFreeSlot([{ start: 540, end: 610 }, { start: 600, end: 700 }], win, 60)).toBe(705);
+    expect(firstFreeSlot([{ start: 540, end: 1080 }], win, 60)).toBeNull();
+  });
+  it("turns local minutes into instants, across DST, clamping past midnight to 23:59", async () => {
+    const { rangeToInstants } = await import("@/lib/calendar-schedule");
+    expect(rangeToInstants("2027-03-10", 600, 690, "Asia/Jakarta")).toEqual({ start: "2027-03-10T03:00:00Z", end: "2027-03-10T04:30:00Z" });
+    // US spring-forward day: 10:00 is already EDT (UTC-4).
+    expect(rangeToInstants("2027-03-14", 600, 660, "America/New_York").start).toBe("2027-03-14T14:00:00Z");
+    expect(rangeToInstants("2027-03-10", 1380, 1500, "UTC").end).toBe("2027-03-10T23:59:00Z");
+  });
+});

@@ -14,6 +14,8 @@ import { InlineText } from "./projects/inline-text";
 import { RecurrencePicker } from "./recurrence-picker";
 import { useConfirmation, useRecurrenceScopeDialog } from "./confirm-dialog";
 import { useWorkspace } from "./workspace-store";
+import { TimeRuler } from "./time-ruler";
+import { dayBusyRanges, rangeToInstants } from "@/lib/calendar-schedule";
 
 function formatDuration(start: string, end: string, allDay: boolean): string | null {
   if (!start || !end) return null;
@@ -59,6 +61,7 @@ export function EventPanel({
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [prompting, setPrompting] = useState(false);
+  const [rulerPoint, setRulerPoint] = useState<{ x: number; y: number } | null | undefined>(undefined);
   const { askScope, scopeDialog } = useRecurrenceScopeDialog();
   const { confirm, confirmation } = useConfirmation();
 
@@ -361,6 +364,20 @@ export function EventPanel({
                           />
                           All day
                         </label>
+                        <button type="button" className="text-quiet set-time-button" disabled={pending}
+                          onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setRulerPoint({ x: r.left, y: r.bottom }); }}>
+                          <Clock size={14} aria-hidden="true" />Set time
+                        </button>
+                        {rulerPoint !== undefined && (() => {
+                          const tz = current.timezone || timezone;
+                          const day = current.allDay ? displayRange.start.slice(0, 10) : instantToLocal(displayRange.start, tz).slice(0, 10);
+                          return <TimeRuler title={current.title} point={rulerPoint}
+                            busy={dayBusyRanges(workspace?.events ?? [], day, tz, current.id)}
+                            window={{ start: 9 * 60, end: 18 * 60 }}
+                            onCommit={(start, end) => { setRulerPoint(undefined); void patch({ ...rangeToInstants(day, start, end, tz), allDay: false, timezone: tz }, "Time set."); }}
+                            onAllDay={() => { setRulerPoint(undefined); void patch({ start: day, end: Temporal.PlainDate.from(day).add({ days: 1 }).toString(), allDay: true }, "Set to all day."); }}
+                            onClose={() => setRulerPoint(undefined)} />;
+                        })()}
                         <div className="detail-time-inputs">
                           <input
                             aria-label="Event start"
