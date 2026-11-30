@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { SORT_TRANSITION, splitDragListeners, withFade } from "../drag-feel";
@@ -139,9 +139,18 @@ function NoProjectRow({ dragging }: { dragging: string | null }) {
 export function ProjectList({ creating, setCreating, dragging }: { creating: boolean; setCreating: (v: boolean) => void; dragging: string | null }) {
   const board = useBoard();
   const [name, setName] = useState("");
+  const submitting = useRef(false);
+  const hasName = name.trim().length > 0;
   async function create() {
-    if (!name.trim()) return setCreating(false);
-    if (await board.createProject(name)) { setName(""); setCreating(false); }
+    const trimmed = name.trim();
+    if (!trimmed) return setCreating(false);
+    if (submitting.current) return;
+    submitting.current = true;
+    try {
+      if (await board.createProject(trimmed)) { setName(""); setCreating(false); }
+    } finally {
+      submitting.current = false;
+    }
   }
   return <nav className="list-pane" aria-label="Projects" onKeyDown={(e) => {
     // ↑/↓ move the selection through the rows.
@@ -156,9 +165,36 @@ export function ProjectList({ creating, setCreating, dragging }: { creating: boo
       <h1>Projects</h1>
       <button type="button" className="icon-button" aria-label="New project" title="New project (Ctrl+N)" onClick={() => setCreating(true)}><Plus size={18} aria-hidden="true" /></button>
     </div>
-    {creating && <input className="list-create" aria-label="New project name" placeholder="Project name" autoFocus value={name} maxLength={200}
-      onChange={(e) => setName(e.target.value)} onBlur={() => { if (!name.trim()) setCreating(false); }}
-      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void create(); } if (e.key === "Escape") { setName(""); setCreating(false); } }} />}
+    {creating && (
+      <form className="list-create-form" onSubmit={(e) => { e.preventDefault(); void create(); }}>
+        <input
+          type="text"
+          className="list-create"
+          aria-label="New project name"
+          placeholder="Project name"
+          autoFocus
+          value={name}
+          maxLength={200}
+          enterKeyHint="done"
+          autoComplete="off"
+          inputMode="text"
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => { if (!name.trim()) setCreating(false); }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") { setName(""); setCreating(false); }
+          }}
+        />
+        {hasName && (
+          <button
+            type="submit"
+            className="column-add-submit"
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            Add
+          </button>
+        )}
+      </form>
+    )}
     <NoProjectRow dragging={dragging} />
     {projectGroups.map((status) => <Group key={status} status={status} projects={board.groups[status]} dragging={dragging} />)}
   </nav>;

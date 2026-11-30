@@ -131,15 +131,59 @@ function Count({ n }: { n: number }) {
 function AddTask({ status }: { status: Task["status"] }) {
   const board = useBoard();
   const [title, setTitle] = useState("");
-  return <input className="column-add" aria-label={`Add task to ${status}`} placeholder="+ Add task" value={title} maxLength={500}
-    onChange={(e) => setTitle(e.target.value)}
-    onKeyDown={async (e) => {
-      if (e.key === "Escape") { setTitle(""); e.currentTarget.blur(); }
-      if (e.key !== "Enter" || !title.trim()) return;
-      e.preventDefault();
-      // Saved literally; the field stays focused for the next one.
-      if (await board.createTask(board.selectedKey, status, title)) setTitle("");
-    }} />;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const submitting = useRef(false);
+  const hasText = title.trim().length > 0;
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const trimmed = title.trim();
+    if (!trimmed || submitting.current) return;
+    submitting.current = true;
+    // Keep the keyboard open on touch devices and ready for the next task.
+    inputRef.current?.focus();
+    try {
+      if (await board.createTask(board.selectedKey, status, title)) {
+        setTitle("");
+      }
+    } finally {
+      submitting.current = false;
+      inputRef.current?.focus();
+    }
+  }
+
+  return (
+    <form className="column-add-form" onSubmit={(e) => void handleSubmit(e)}>
+      <input
+        ref={inputRef}
+        type="text"
+        className="column-add"
+        aria-label={`Add task to ${status}`}
+        placeholder="+ Add task"
+        value={title}
+        maxLength={500}
+        enterKeyHint="done"
+        autoComplete="off"
+        inputMode="text"
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setTitle("");
+            e.currentTarget.blur();
+          }
+        }}
+      />
+      {hasText && (
+        <button
+          type="submit"
+          className="column-add-submit"
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          Add
+        </button>
+      )}
+    </form>
+  );
 }
 
 function Column({ status, tasks, dragging, reduce }: { status: Task["status"]; tasks: Task[]; dragging: string | null; reduce: boolean }) {

@@ -183,6 +183,59 @@ test("screenshots", async ({ page, request, baseURL }) => {
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${dir}/projects-390-board.png`, fullPage: true });
 });
+
+test("reliable add: form requestSubmit, desktop Enter, empty guard, Escape, and preserved focus", async ({ page, request, baseURL }) => {
+  const stamp = crypto.randomUUID().slice(0, 6);
+  const project = (await (await request.post("/api/projects", {
+    headers: { origin: baseURL! },
+    data: { name: `FormProj ${stamp}`, status: "Active", position: 0, mutationId: crypto.randomUUID() },
+  })).json()) as { id: string; name: string };
+
+  await page.goto(`/projects?project=${project.id}`);
+  await expect(page.locator(".board-title")).toHaveText(project.name);
+
+  const todoCol = column(page, "To do");
+  const addInput = todoCol.getByLabel("Add task to To do");
+  const addBtn = todoCol.getByRole("button", { name: "Add", exact: true });
+
+  await expect(addInput).toHaveAttribute("enterkeyhint", "done");
+  await expect(addInput).toHaveAttribute("inputmode", "text");
+  await expect(addBtn).toHaveCount(0);
+
+  // Whitespace-only shows no button and requestSubmit does nothing.
+  await addInput.fill("   ");
+  await expect(addBtn).toHaveCount(0);
+  await addInput.evaluate((el) => (el as HTMLInputElement).form?.requestSubmit());
+  await expect(todoCol.locator("article.task-card")).toHaveCount(0);
+
+  // Escape clears and blurs.
+  await addInput.fill("Discard me");
+  await expect(addBtn).toBeVisible();
+  await addInput.press("Escape");
+  await expect(addInput).toHaveValue("");
+  await expect(addInput).not.toBeFocused();
+  await expect(addBtn).toHaveCount(0);
+
+  // Real form.requestSubmit() without synthetic keydown creates the task and keeps focus.
+  const t1 = `Submit Form ${stamp}`;
+  await addInput.fill(t1);
+  await expect(addBtn).toBeVisible();
+  const createRes = page.waitForResponse((r) => r.url().includes("/api/tasks") && r.request().method() === "POST");
+  await addInput.evaluate((el) => (el as HTMLInputElement).form?.requestSubmit());
+  expect((await createRes).ok()).toBe(true);
+  await expect(todoCol.getByRole("button", { name: t1, exact: true })).toBeVisible();
+  await expect(addInput).toHaveValue("");
+  await expect(addInput).toBeFocused();
+  await expect(addBtn).toHaveCount(0);
+
+  // Desktop Enter still submits via the form and keeps focus.
+  const t2 = `Desktop Enter ${stamp}`;
+  await addInput.fill(t2);
+  await addInput.press("Enter");
+  await expect(todoCol.getByRole("button", { name: t2, exact: true })).toBeVisible();
+  await expect(addInput).toHaveValue("");
+  await expect(addInput).toBeFocused();
+});
 });
 
 test("mobile Projects: whole-card long-press drag reorders project rows and board task cards while tap still opens", async ({
@@ -328,4 +381,56 @@ test("mobile Projects: whole-card long-press drag reorders project rows and boar
   await expect(page.getByRole("dialog", { name: task1.title })).toBeVisible();
 
   await cdp.detach();
+});
+
+test("mobile add: form submit creates project and tasks, shows Add button, and keeps focus", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "mobile", "Mobile form submit test");
+  const stamp = crypto.randomUUID().slice(0, 6);
+  const projectName = `Phone Proj ${stamp}`;
+
+  await page.goto("/projects");
+  await page.getByRole("button", { name: "New project", exact: true }).tap();
+  const projInput = page.getByLabel("New project name");
+  await expect(projInput).toHaveAttribute("enterkeyhint", "done");
+  await expect(projInput).toHaveAttribute("inputmode", "text");
+  await projInput.fill(projectName);
+  await expect(page.locator(".list-create-form").getByRole("button", { name: "Add", exact: true })).toBeVisible();
+  // Real form submit (not keydown Enter), matching mobile IME Done/Send.
+  await projInput.evaluate((el) => (el as HTMLInputElement).form?.requestSubmit());
+  await expect(page.locator(".board-title")).toHaveText(projectName);
+
+  const todoCol = column(page, "To do");
+  const addInput = todoCol.getByLabel("Add task to To do");
+  const addBtn = todoCol.getByRole("button", { name: "Add", exact: true });
+
+  await expect(addBtn).toHaveCount(0);
+  await addInput.fill("   ");
+  await expect(addBtn).toHaveCount(0);
+  await addInput.evaluate((el) => (el as HTMLInputElement).form?.requestSubmit());
+  await expect(todoCol.locator("article.task-card")).toHaveCount(0);
+
+  // Submit via form.requestSubmit() (keyboard Done/Send).
+  const t1 = `Phone Task 1 ${stamp}`;
+  await addInput.fill(t1);
+  await expect(addBtn).toBeVisible();
+  const create1 = page.waitForResponse((r) => r.url().includes("/api/tasks") && r.request().method() === "POST");
+  await addInput.evaluate((el) => (el as HTMLInputElement).form?.requestSubmit());
+  expect((await create1).ok()).toBe(true);
+  await expect(todoCol.getByRole("button", { name: t1, exact: true })).toBeVisible();
+  await expect(addInput).toHaveValue("");
+  await expect(addInput).toBeFocused();
+  await expect(addBtn).toHaveCount(0);
+
+  // Tap fallback via the visible Add button.
+  const t2 = `Phone Task 2 ${stamp}`;
+  await addInput.fill(t2);
+  await expect(addBtn).toBeVisible();
+  const create2 = page.waitForResponse((r) => r.url().includes("/api/tasks") && r.request().method() === "POST");
+  await addBtn.tap();
+  expect((await create2).ok()).toBe(true);
+  await expect(todoCol.getByRole("button", { name: t2, exact: true })).toBeVisible();
+  await expect(addInput).toHaveValue("");
+  await expect(addInput).toBeFocused();
 });

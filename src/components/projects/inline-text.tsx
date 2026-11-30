@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 /**
  * Click-to-edit text. Enter (or blur) saves, Escape cancels. Multiline uses Ctrl/Cmd+Enter to save.
@@ -12,8 +12,11 @@ export function InlineText({ value, label, onSave, multiline = false, required =
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
-  function start() { setDraft(value); setEditing(true); }
+  const finished = useRef(false);
+  function start() { finished.current = false; setDraft(value); setEditing(true); }
   async function commit() {
+    if (finished.current) return;
+    finished.current = true;
     setEditing(false);
     if (draft === value || (required && !draft.trim())) return;
     await onSave(draft);
@@ -21,13 +24,41 @@ export function InlineText({ value, label, onSave, multiline = false, required =
   if (!editing) return <button type="button" className={`inline-text ${className ?? ""}${value ? "" : " is-empty"}`} title={`Edit ${label}`} onClick={start}>
     {display ?? (value || placeholder)}
   </button>;
-  const props = {
-    "aria-label": label, value: draft, autoFocus: true, className: `inline-input ${className ?? ""}`,
-    onChange: (e: { target: { value: string } }) => setDraft(e.target.value), onBlur: commit,
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setEditing(false); }
-      else if (e.key === "Enter" && (!multiline || e.ctrlKey || e.metaKey)) { e.preventDefault(); void commit(); }
-    },
-  };
-  return multiline ? <textarea {...props} rows={3} maxLength={20000} /> : <input {...props} maxLength={500} />;
+  if (multiline) {
+    return (
+      <textarea
+        aria-label={label}
+        value={draft}
+        autoFocus
+        className={`inline-input ${className ?? ""}`}
+        rows={3}
+        maxLength={20000}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => void commit()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finished.current = true; setEditing(false); }
+          else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void commit(); }
+        }}
+      />
+    );
+  }
+  return (
+    <form className="inline-text-form" onSubmit={(e) => { e.preventDefault(); void commit(); }}>
+      <input
+        type="text"
+        aria-label={label}
+        value={draft}
+        autoFocus
+        className={`inline-input ${className ?? ""}`}
+        maxLength={500}
+        enterKeyHint="done"
+        inputMode="text"
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => void commit()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finished.current = true; setEditing(false); }
+        }}
+      />
+    </form>
+  );
 }
