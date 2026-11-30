@@ -10,7 +10,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { Temporal } from "temporal-polyfill";
 import { AlertCircle, Archive, ArrowDown, ArrowUp, CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, CircleDot, Clock, FolderInput, GripVertical, Inbox, PanelRight, RotateCcw, Star } from "lucide-react";
 import type { Event, Project, Task } from "@/lib/db/schema";
-import { NO_PROJECT, isEmptyActiveProject, taskColumns, taskDeadline } from "@/lib/project-board";
+import { NO_PROJECT, isEmptyActiveProject, isTaskUnscheduled, taskColumns, taskDeadline } from "@/lib/project-board";
 import { dateInTimezone } from "@/lib/dates";
 import { useBoard, type BoardApi } from "./projects-view";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./item-menu";
@@ -89,6 +89,7 @@ function TaskCard({ task, dragging, reduce }: { task: Task; dragging: string | n
         onTomorrow={pushToTomorrow}
       >
         <article ref={setNodeRef} {...pointerListeners} className="task-card" data-task-card={task.id} data-done={done} data-dragging={isDragging}
+          data-unscheduled={isTaskUnscheduled(task, board.scheduledTaskIds) ? "true" : undefined}
           style={{ transform: CSS.Translate.toString(transform), transition: withFade(transition) }}>
           <CheckButton task={task} done={done} reduce={reduce} />
           <div className="task-card-body">

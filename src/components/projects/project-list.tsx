@@ -7,7 +7,7 @@ import { SORT_TRANSITION, splitDragListeners, withFade } from "../drag-feel";
 import { CSS } from "@dnd-kit/utilities";
 import { AlertCircle, Archive, ArchiveRestore, ArrowDown, ArrowUp, CalendarDays, Check, ChevronRight, CircleDot, Folder, GripVertical, Inbox, PanelRight, Pause, Play, Plus, Trash2 } from "lucide-react";
 import type { Project } from "@/lib/db/schema";
-import { NO_PROJECT, isEmptyActiveProject, projectGroups, type Summary } from "@/lib/project-board";
+import { NO_PROJECT, isEmptyActiveProject, isTaskUnscheduled, projectGroups, type Summary } from "@/lib/project-board";
 import { useBoard, type BoardApi } from "./projects-view";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./item-menu";
 
@@ -95,10 +95,12 @@ function ProjectRow({ project, dragging }: { project: Project; dragging: string 
   const entries = projectMenu(board, project);
   const summary = board.summaries.get(project.id)!;
   const emptyActive = isEmptyActiveProject(project, summary);
+  const unscheduled = !archived && (board.byProject.get(project.id) ?? []).filter((t) => isTaskUnscheduled(t, board.scheduledTaskIds)).length;
   return <RightClickMenu entries={entries}>
     <li ref={(el) => { setNodeRef(el); setTargetRef(el); }} className="project-row" {...(archived ? {} : pointerListeners)}
       data-selected={board.selectedKey === project.id} data-over={dragging === "task" && isOver} data-dragging={isDragging}
-      data-empty-active={emptyActive ? "true" : undefined}
+      data-empty-active={emptyActive ? "true" : undefined} data-unscheduled={unscheduled ? "true" : undefined}
+      title={unscheduled ? `${unscheduled} unscheduled task${unscheduled === 1 ? "" : "s"}` : undefined}
       style={{ transform: CSS.Translate.toString(transform), transition: withFade(transition) }}>
       <RowBody id={project.id} name={project.name} summary={summary} emptyActive={emptyActive} icon={<Folder size={15} aria-hidden="true" className="project-row-icon" />} />
       <span className="row-tools">
@@ -106,6 +108,7 @@ function ProjectRow({ project, dragging }: { project: Project; dragging: string 
           aria-label={`Move ${project.name}`} title="Drag, or press Enter to move with the arrow keys"><GripVertical size={15} aria-hidden="true" /></button>}
         <MoreMenu label={`Actions for ${project.name}`} entries={entries} />
       </span>
+      {unscheduled ? <span className="sr-only">{unscheduled} unscheduled task{unscheduled === 1 ? "" : "s"}</span> : null}
       <QuickStatus project={project} />
     </li>
   </RightClickMenu>;

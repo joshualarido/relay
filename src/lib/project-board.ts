@@ -135,3 +135,8 @@ export function looseTasks(tasks: Task[], query = "") {
 export function columnDropTarget(columnKey: string, status: Task["status"]) {
   return { projectId: columnKey === NO_PROJECT ? null : columnKey, status };
 }
+
+/** A live, not-done task with no planned day and no calendar event. */
+export function isTaskUnscheduled(task: Pick<Task, "id" | "status" | "executionDate" | "archivedAt">, scheduledTaskIds: ReadonlySet<string>) {
+  return task.status !== "Done" && !task.archivedAt && !task.executionDate && !scheduledTaskIds.has(task.id);
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Event, Project, Task } from "../../src/lib/db/schema";
-import { NO_PROJECT, columnDropTarget, groupProjects, looseTasks, isEmptyActiveProject, planProjectMove, planTaskMove, summarize, tasksByProject, upcomingEvents } from "../../src/lib/project-board";
+import { NO_PROJECT, columnDropTarget, groupProjects, looseTasks, isTaskUnscheduled, isEmptyActiveProject, planProjectMove, planTaskMove, summarize, tasksByProject, upcomingEvents } from "../../src/lib/project-board";
 
 const t = (id: string, over: Partial<Task> = {}): Task => ({
   id, ownerId: "u", projectId: "p1", title: id, description: "", status: "To do", important: null, urgent: null,
@@ -139,5 +139,15 @@ describe("loose tasks panel", () => {
     ];
     expect(looseTasks(tasks).map((x) => x.id)).toEqual(["new", "old"]);
     expect(looseTasks(tasks, "OL").map((x) => x.id)).toEqual(["old"]);
+  });
+});
+
+describe("unscheduled tasks", () => {
+  it("is unscheduled only when live, not done, with no planned day and no event", () => {
+    const none = new Set<string>();
+    expect(isTaskUnscheduled(t("a"), none)).toBe(true);
+    expect(isTaskUnscheduled(t("b", { executionDate: "2027-01-01" }), none)).toBe(false);
+    expect(isTaskUnscheduled(t("c"), new Set(["c"]))).toBe(false);
+    expect(isTaskUnscheduled(t("d", { status: "Done" }), none)).toBe(false);
   });
 });

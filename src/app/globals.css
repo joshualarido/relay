@@ -1450,3 +1450,9 @@ body.is-touch-card-dragging .project-row { touch-action: none; }
   .time-ruler { left: 12px !important; right: 12px !important; top: auto !important; width: auto; bottom: calc(var(--tab-bar-height, 60px) + env(safe-area-inset-bottom) + 10px); }
   .time-ruler-scroll { height: 38dvh; }
 }
+
+/* Unscheduled work: a project with unscheduled tasks, and each unscheduled task card, get the warning border. */
+.project-row[data-unscheduled=true]:not([data-dragging=true]) { border-color: var(--warning); }
+.task-card[data-unscheduled=true]:not([data-dragging=true]) { border-color: var(--warning); }
+.task-card[data-unscheduled=true] .is-unscheduled { color: var(--task-deadline); opacity: 1; }
+.task-card[data-unscheduled=true] .is-unscheduled svg { color: var(--warning); }
