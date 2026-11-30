@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { Project, Task } from "@/lib/db/schema";
-import { computeMomentum, type MomentumWindow } from "@/lib/momentum";
+import { computeMomentum, contributionLevel, contributionWeeks, type DailyBar, type MomentumWindow } from "@/lib/momentum";
 import { projectHref } from "@/lib/links";
 import { MomentumFlame } from "./momentum-flame";
 
@@ -11,7 +11,42 @@ const WINDOWS: { days: MomentumWindow; label: string }[] = [
   { days: 7, label: "7d" },
   { days: 30, label: "30d" },
   { days: 90, label: "90d" },
+  { days: 365, label: "1y" },
 ];
+
+const tipDate = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const tipText = (bar: DailyBar) =>
+  `${bar.count === 0 ? "No" : bar.count} task${bar.count === 1 ? "" : "s"} completed on ${tipDate.format(new Date(`${bar.date}T12:00:00Z`))}`;
+
+/** GitHub-style grid: one column per week, one square per day, brighter for more completions. */
+function ContributionGrid({ bars, windowDays, summary }: { bars: DailyBar[]; windowDays: number; summary: string }) {
+  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const max = Math.max(0, ...bars.map((b) => b.count));
+  const weeks = contributionWeeks(bars);
+  const show = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    setTip({ text: el.dataset.tip ?? "", x: r.left + r.width / 2, y: r.top });
+  };
+  return (
+    <div className="contribution" data-window={windowDays}>
+      <div className="contribution-grid" role="img" aria-label={summary}
+        onPointerOver={(e) => { const el = (e.target as HTMLElement).closest<HTMLElement>("[data-tip]"); if (el) show(el); }}
+        onPointerLeave={() => setTip(null)}>
+        {weeks.map((week, w) => (
+          <div key={w} className="contribution-week">
+            {week.map((bar, d) => bar
+              ? <span key={bar.date} className="contribution-cell" data-level={contributionLevel(bar.count, max)} data-date={bar.date} data-tip={tipText(bar)} />
+              : <span key={`pad-${d}`} className="contribution-cell is-pad" />)}
+          </div>
+        ))}
+      </div>
+      <div className="contribution-legend" aria-hidden="true">
+        <span>Less</span>{[0, 1, 2, 3, 4].map((l) => <span key={l} className="contribution-cell" data-level={l} />)}<span>More</span>
+      </div>
+      {tip && <div className="contribution-tip" role="tooltip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
+    </div>
+  );
+}
 
 export function TodayProgress({
   tasks,
@@ -83,6 +118,7 @@ export function TodayProgress({
         </p>
       </div>
 
+      {windowDays === 7 ? (
       <div
         className="momentum-chart"
         data-window={windowDays}
@@ -101,6 +137,10 @@ export function TodayProgress({
           );
         })}
       </div>
+      ) : (
+        <ContributionGrid bars={report.dailyBars} windowDays={windowDays}
+          summary={`Daily completions over the last ${windowDays === 365 ? "year" : `${windowDays} days`}: ${report.completedCount} total across ${report.activeDays} active days.`} />
+      )}
 
       {report.activeProjects.length > 0 && (
         <div className="momentum-projects">

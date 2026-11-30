@@ -84,3 +84,24 @@ describe("computeMomentum", () => {
     expect(report.followThroughPct).toBeNull();
   });
 });
+
+describe("contribution grid", () => {
+  it("maps counts to 0-4 levels relative to the busiest day", async () => {
+    const { contributionLevel } = await import("@/lib/momentum");
+    expect([0, 1, 2, 3, 4, 8].map((n) => contributionLevel(n, 8))).toEqual([0, 1, 1, 2, 2, 4]);
+    expect(contributionLevel(3, 0)).toBe(0);
+  });
+  it("lays days into Monday-first week columns", async () => {
+    const { contributionWeeks } = await import("@/lib/momentum");
+    // 2026-11-04 is a Wednesday: two blank cells lead.
+    const days = ["2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08", "2026-11-09"].map((date) => ({ date }));
+    const weeks = contributionWeeks(days);
+    expect(weeks).toHaveLength(2);
+    expect(weeks[0].map((d) => d?.date ?? null)).toEqual([null, null, "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08"]);
+    expect(weeks[1][0]?.date).toBe("2026-11-09");
+  });
+  it("supports a 1y window", async () => {
+    const { computeMomentum } = await import("@/lib/momentum");
+    expect(computeMomentum([], [], "UTC", 365, "2026-11-30T12:00:00Z").dailyBars).toHaveLength(365);
+  });
+});

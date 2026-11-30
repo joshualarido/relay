@@ -2,7 +2,7 @@ import { Temporal } from "temporal-polyfill";
 import type { Project, Task } from "./db/schema";
 import { dateInTimezone } from "./dates";
 
-export type MomentumWindow = 7 | 30 | 90;
+export type MomentumWindow = 7 | 30 | 90 | 365;
 export type MomentumStatus = "On track" | "Building" | "Light" | "Quiet";
 
 export type DailyBar = {
@@ -142,4 +142,21 @@ export function computeMomentum(
     dailyBars,
     activeProjects,
   };
+}
+
+/** Contribution-grid intensity 0–4 (0 = none), relative to the busiest day in view. */
+export function contributionLevel(count: number, max: number): 0 | 1 | 2 | 3 | 4 {
+  if (count <= 0 || max <= 0) return 0;
+  return Math.min(4, Math.max(1, Math.ceil((count / max) * 4))) as 1 | 2 | 3 | 4;
+}
+
+/** Days split into week columns (Monday first), padded with nulls so each row is one weekday. */
+export function contributionWeeks<T extends { date: string }>(days: readonly T[]): (T | null)[][] {
+  if (days.length === 0) return [];
+  const lead = Temporal.PlainDate.from(days[0].date).dayOfWeek - 1; // Monday = 0
+  const cells: (T | null)[] = [...Array<null>(lead).fill(null), ...days];
+  while (cells.length % 7) cells.push(null);
+  const weeks: (T | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
 }
