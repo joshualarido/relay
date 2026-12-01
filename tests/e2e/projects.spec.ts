@@ -457,10 +457,16 @@ test("S panel: loose tasks drag onto a column, persist, Esc closes, S ignored in
   await expect(page.locator("[data-unassigned-panel]")).toHaveCount(0);
   await column(page, "To do").getByLabel("Add task to To do").press("Escape");
 
-  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.mouse.move(420, 260);
+  await page.locator("body").click({ position: { x: 420, y: 260 } });
   await page.keyboard.press("s");
   const panel = page.getByRole("region", { name: "Loose tasks" });
   await expect(panel).toBeVisible();
+  // It opens beside the cursor, like Schedule on Calendar.
+  await expect.poll(async () => {
+    const b = await panel.boundingBox();
+    return b ? Math.abs(b.x - 432) < 24 && Math.abs(b.y - 272) < 24 : false;
+  }).toBe(true);
   await expect(panel.getByText(loose1.title, { exact: true })).toBeVisible();
   await expect(panel.getByText(loose2.title, { exact: true })).toBeVisible();
   await expect(panel.getByText(owned.title, { exact: true })).toHaveCount(0);

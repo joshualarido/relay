@@ -35,14 +35,21 @@ function LooseRow({ task, selected, projectName, onSelect }: { task: Task; selec
 }
 
 /** Floating list of tasks with no project; drag one onto the open board (or a project row) to assign it. */
-export function UnassignedPanel({ onClose, dragActive }: { onClose: () => void; dragActive: boolean }) {
+export function UnassignedPanel({ onClose, dragActive, anchor }: { onClose: () => void; dragActive: boolean; anchor: { x: number; y: number } | null }) {
   const board = useBoard();
   const reduce = useReducedMotion();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const panelRef = useRef<HTMLElement>(null);
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(() =>
-    typeof window === "undefined" ? null : clampPanel(window.innerWidth - 352, window.innerHeight - 420, 320, 400));
+  // Opens beside the cursor (S) or bottom-right (the header button); pressing S again moves it to the cursor.
+  const place = (a: { x: number; y: number } | null) =>
+    a ? clampPanel(a.x + 12, a.y + 12, 320, 400) : clampPanel(window.innerWidth - 352, window.innerHeight - 420, 320, 400);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(() => (typeof window === "undefined" ? null : place(anchor)));
+  const [prevAnchor, setPrevAnchor] = useState(anchor);
+  if (anchor !== prevAnchor) {
+    setPrevAnchor(anchor);
+    if (anchor && typeof window !== "undefined") setPos(place(anchor));
+  }
   const items = useMemo(() => looseTasks(board.tasks, query), [board.tasks, query]);
   const safe = Math.min(index, items.length - 1);
   const projectName = board.selected?.name ?? "this project";

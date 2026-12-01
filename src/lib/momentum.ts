@@ -150,13 +150,20 @@ export function contributionLevel(count: number, max: number): 0 | 1 | 2 | 3 | 4
   return Math.min(4, Math.max(1, Math.ceil((count / max) * 4))) as 1 | 2 | 3 | 4;
 }
 
-/** Days split into week columns (Monday first), padded with nulls so each row is one weekday. */
-export function contributionWeeks<T extends { date: string }>(days: readonly T[]): (T | null)[][] {
-  if (days.length === 0) return [];
-  const lead = Temporal.PlainDate.from(days[0].date).dayOfWeek - 1; // Monday = 0
-  const cells: (T | null)[] = [...Array<null>(lead).fill(null), ...days];
-  while (cells.length % 7) cells.push(null);
-  const weeks: (T | null)[][] = [];
-  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
-  return weeks;
+/**
+ * Rows for a contribution grid that fills its box with no blank cells: a divisor of the day count,
+ * chosen so the columns stay roughly as wide as the rows are tall (30 → 3×10, 90 → 6×15, 365 → 5×73).
+ */
+export function contributionRows(dayCount: number): number {
+  const target = dayCount <= 31 ? 3 : dayCount <= 100 ? 6 : 5;
+  for (let delta = 0; delta < dayCount; delta++) {
+    for (const rows of [target - delta, target + delta]) if (rows >= 1 && dayCount % rows === 0) return rows;
+  }
+  return 1;
+}
+
+/** The minute count of a working window that has passed at `nowMinutes` (clock minutes), as a 0–1 share. */
+export function elapsedShare(startMinutes: number, endMinutes: number, nowMinutes: number): number {
+  if (endMinutes <= startMinutes) return 0;
+  return Math.max(0, Math.min(1, (nowMinutes - startMinutes) / (endMinutes - startMinutes)));
 }

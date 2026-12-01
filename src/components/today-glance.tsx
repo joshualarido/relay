@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Popover } from "radix-ui";
 import { ArrowRight, CircleCheck, Clock, Flag, SlidersHorizontal } from "lucide-react";
 import { formatMinutes, taskMinutes } from "@/lib/capacity";
+import { elapsedShare } from "@/lib/momentum";
 import type { TodayTimeline } from "@/lib/today";
 import { Button } from "./ui/button";
 
@@ -13,6 +14,17 @@ const duration = (minutes: number) => {
   const h = Math.floor(minutes / 60),
     m = minutes % 60;
   return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
+};
+
+const subscribeMinute = (notify: () => void) => {
+  const id = setInterval(notify, 30_000);
+  return () => clearInterval(id);
+};
+const minuteNow = () => Math.floor(Date.now() / 60_000);
+const noMinute = () => null;
+const clockMinutes = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
 };
 
 /** At-a-glance strip on Today: usable time capacity budget, remaining count, and the next task in the queue. */
@@ -25,6 +37,15 @@ export function TodayGlance({ day, timezone, projectNames = {} }: { day: TodayTi
   const scale = Math.max(capacity.usableMinutes, capacity.plannedMinutes, 1);
   const plannedPct = Math.min(100, (capacity.plannedMinutes / scale) * 100);
   const donePct = Math.min(100, (capacity.completedMinutes / scale) * 100);
+  // Even pace: where completed work would be if the planned work were spread evenly across today's work window.
+  const minute = useSyncExternalStore(subscribeMinute, minuteNow, noMinute);
+  let pace: { pct: number; minutes: number } | null = null;
+  if (minute !== null && capacity.window.enabled && capacity.plannedMinutes > 0) {
+    const parts = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timezone }).format(new Date(minute * 60_000));
+    const share = elapsedShare(clockMinutes(capacity.window.start), clockMinutes(capacity.window.end), clockMinutes(parts));
+    const minutes = Math.round(capacity.plannedMinutes * share);
+    if (share > 0) pace = { pct: Math.min(100, (minutes / scale) * 100), minutes };
+  }
   // Tasks have no clock time: "next" is simply the first open task in today's queue.
   const nextTask = day.tasks.find((t) => t.status !== "Done") ?? null;
 
@@ -186,10 +207,12 @@ export function TodayGlance({ day, timezone, projectNames = {} }: { day: TodayTi
         >
           <span className="glance-bar-planned" style={{ width: `${plannedPct}%` }} />
           <span className="glance-bar-done" style={{ width: `${donePct}%` }} />
+          {pace && <span className="glance-bar-pace" style={{ left: `${pace.pct}%` }} title={`Even pace: ${formatMinutes(pace.minutes)} done by now`} />}
         </div>
 
         <p className="glance-submeta">
           {total > 0 ? `${remaining} of ${total} left` : "No tasks queued"}
+          {pace && ` · even pace ${formatMinutes(pace.minutes)}`}
           {capacity.eventMinutes > 0 && ` · ${formatMinutes(capacity.eventMinutes)} in events`}
         </p>
       </div>
