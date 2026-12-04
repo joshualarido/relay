@@ -97,10 +97,14 @@ test("seeded full Today dashboard screenshots (isolated test DB)", async ({ page
     [1, infra.id, "Rotate SSH keys on VPS"],
     [2, relay.id, "Implement mobile swipe gestures"],
     [2, site.id, "Optimize hero images"],
+    [3, site.id, "Fix dark mode contrast"],
     [4, relay.id, "Add PWA manifest and icons"],
     [4, infra.id, "Configure automated backups"],
     [5, relay.id, "Ship capture token parser"],
     [5, site.id, "Update typography tokens"],
+    [6, relay.id, "Draft weekly review layout"],
+    [7, infra.id, "Audit server firewall rules"],
+    [8, site.id, "Publish changelog page"],
   ];
 
   for (const [daysAgo, projectId, title] of completedSpec) {
@@ -120,7 +124,7 @@ test("seeded full Today dashboard screenshots (isolated test DB)", async ({ page
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Progress" })).toBeVisible();
-    await expect(page.getByText("On track")).toBeVisible();
+    await expect(page.getByText("Momentum · today")).toBeVisible();
     await page.screenshot({ path: `docs/phase4-screens/today-full-${scheme}.png`, fullPage: true });
   }
 });
