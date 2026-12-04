@@ -4,15 +4,24 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "
 import { useReducedMotion } from "motion/react";
 import { CalendarDays, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  endWheel,
+  initialWheelSwipe,
+  stepWheel,
+  WHEEL_END_MS,
+  type WheelSwipeState,
+} from "@/lib/wheel-swipe";
 
 const SWIPE_THRESHOLD = 68;
 const MAX_OFFSET = 120;
 
 /**
- * Touch swipe wrapper for task rows:
+ * Swipe wrapper for task rows:
  * - Swipe right -> complete
  * - Swipe left -> push to tomorrow
- * Mouse drags are ignored so desktop dnd-kit drags and clicks stay undisturbed.
+ * Works with touch/pen drags and with a two-finger trackpad swipe (pixel `wheel` events).
+ * Mouse drags and mouse-wheel scrolling are ignored so desktop dnd-kit drags and clicks stay
+ * undisturbed. Pointer devices with hover also get a "Tomorrow" button on the row's right edge.
  * Yields to long-press drags: once `dragHoldMs` elapses without crossing the horizontal
  * threshold, or once `isDragActive`/`disabled` becomes true, pointer moves are ignored
  * and any pointer capture is released.
@@ -80,6 +89,76 @@ export function SwipeableTaskRow({
       gesture.current = null;
     }
   }, [isDisabled]);
+
+  // Two-finger trackpad swipe. Attached natively because React's onWheel is passive and could
+  // not preventDefault the browser's horizontal scroll / history-navigation gesture.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const wheelState = useRef<WheelSwipeState>(initialWheelSwipe);
+  const wheelTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latest = useRef({ isDisabled, canComplete, onComplete, onTomorrow });
+  useEffect(() => {
+    latest.current = { isDisabled, canComplete, onComplete, onTomorrow };
+  });
+  useEffect(() => {
+    const el = rowRef.current;
+    if (!el) return;
+    const options = () => {
+      const l = latest.current;
+      return {
+        canRight: l.canComplete && !!l.onComplete,
+        canLeft: !!l.onTomorrow,
+        maxOffset: MAX_OFFSET,
+        threshold: SWIPE_THRESHOLD,
+      };
+    };
+    const clearTimer = () => {
+      if (wheelTimer.current) clearTimeout(wheelTimer.current);
+      wheelTimer.current = null;
+    };
+    const finishWheel = () => {
+      clearTimer();
+      const result = endWheel(wheelState.current, performance.now(), options());
+      wheelState.current = result.state;
+      setSwiping(false);
+      setOffsetX(0);
+      if (result.commit === "right") void latest.current.onComplete?.();
+      else if (result.commit === "left") void latest.current.onTomorrow?.();
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return; // pinch-zoom
+      if (latest.current.isDisabled || gesture.current) {
+        if (wheelState.current.phase !== "idle") {
+          clearTimer();
+          wheelState.current = initialWheelSwipe;
+          setSwiping(false);
+          setOffsetX(0);
+        }
+        return;
+      }
+      const { state, consume } = stepWheel(
+        wheelState.current,
+        { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, now: performance.now() },
+        options(),
+      );
+      if (consume) e.preventDefault();
+      if (state === wheelState.current) return;
+      wheelState.current = state;
+      if (state.phase === "horizontal") {
+        setSwiping(true);
+        setOffsetX(state.offset);
+        clearTimer();
+        wheelTimer.current = setTimeout(finishWheel, WHEEL_END_MS);
+      } else if (state.phase === "undecided") {
+        clearTimer();
+        wheelTimer.current = setTimeout(finishWheel, WHEEL_END_MS);
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      clearTimer();
+    };
+  }, []);
 
   function reset() {
     if (gesture.current) releaseCapture(gesture.current.pointerId);
@@ -166,6 +245,7 @@ export function SwipeableTaskRow({
 
   return (
     <div
+      ref={rowRef}
       className={cn("swipe-row", className)}
       data-swipe-row=""
       data-task-row={taskId}
@@ -213,6 +293,21 @@ export function SwipeableTaskRow({
       >
         {children}
       </div>
+      {onTomorrow && !isDisabled && (
+        <button
+          type="button"
+          className="swipe-tomorrow-button"
+          aria-label="Move to tomorrow"
+          title="Tomorrow"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            void onTomorrow();
+          }}
+        >
+          <CalendarDays size={14} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

@@ -39,6 +39,7 @@ const GROUPS: { heading: string; rows: { keys: string[]; label: string }[] }[] =
       { keys: ["S"], label: "Schedule mode (on Calendar)" },
       { keys: ["S"], label: "Assign loose tasks (on Projects)" },
       { keys: ["↑", "↓"], label: "Move through list or panel" },
+      { keys: ["Two-finger swipe"], label: "On a task: right = complete, left = tomorrow" },
       { keys: ["?"], label: "Show keyboard shortcuts" },
     ],
   },
