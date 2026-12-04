@@ -100,6 +100,11 @@ export function TodayGlance({ day, timezone, projectNames = {} }: { day: TodayTi
 
   return (
     <section className="today-glance" aria-label="Today at a glance">
+      {capacity.blockedBy.length > 0 && (
+        <p className="today-blocked" role="status" data-blocked="true">
+          Today is blocked by {capacity.blockedBy.map((b) => b.title).join(", ")}
+        </p>
+      )}
       <div className={`glance-card glance-capacity${overbooked ? " is-overbooked" : ""}`}>
         <div className="glance-capacity-head">
           <p className="glance-label">

@@ -1481,3 +1481,46 @@ body.is-touch-card-dragging .project-row { touch-action: none; }
   position: fixed; z-index: var(--z-toast); transform: translate(-50%, calc(-100% - 6px)); pointer-events: none; white-space: nowrap;
   padding: 4px 8px; border-radius: 6px; background: var(--foreground); color: var(--background); font-size: .75rem; box-shadow: var(--shadow-float);
 }
+
+/* Day blocking: all-day events make a day unavailable (hatch + word, not colour alone). */
+.calendar-day-cell.is-blocked {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--muted-foreground) 18%, transparent) 6px 7px),
+    var(--secondary);
+}
+.calendar-blocked-label {
+  display: block; margin: 2px 4px 4px; padding: 1px 6px; border-radius: 4px;
+  background: var(--card); border: 1px solid var(--border);
+  font-size: .6875rem; font-weight: 600; color: var(--foreground); overflow-wrap: anywhere;
+}
+.calendar-capacity-pill.is-blocked { background: var(--foreground); color: var(--background); }
+
+/* Today marker: filled date circle, accent bar, light tint, cards inset so the tint shows at both edges. */
+.calendar-date-circle {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 1.6em; height: 1.6em; padding: 0 .3em;
+  border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-weight: 600;
+}
+.calendar-today-head { display: inline-flex; align-items: center; gap: 6px; }
+.calendar-today-word { font-size: .6875rem; font-weight: 600; color: var(--primary); }
+.calendar-date-num { font-size: .8125rem; }
+.calendar-day-cell.calendar-today {
+  background: color-mix(in srgb, var(--primary) 8%, var(--background));
+  box-shadow: inset 0 3px 0 var(--primary);
+  padding-inline: 3px;
+}
+.calendar-day-cell.calendar-today.is-blocked {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--muted-foreground) 18%, transparent) 6px 7px),
+    color-mix(in srgb, var(--primary) 8%, var(--secondary));
+}
+
+/* Agenda: one day. Its heading lives above the list, so FullCalendar's own day header is hidden. */
+.agenda-heading h2 { display: inline-flex; align-items: center; gap: 10px; margin: 0; }
+.agenda-capacity { margin: 2px 0 0; font-size: .8125rem; color: var(--muted-foreground); }
+.agenda-capacity[data-blocked="true"] { color: var(--foreground); font-weight: 600; }
+.calendar-frame[data-view="Agenda"] .agenda-day-header { display: none !important; }
+.agenda-group-label { display: block; padding: 10px 12px 2px; font-size: .75rem; font-weight: 600; color: var(--muted-foreground); }
+.today-blocked {
+  grid-column: 1 / -1; margin: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: .875rem; font-weight: 600;
+  background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--muted-foreground) 18%, transparent) 6px 7px), var(--secondary);
+}

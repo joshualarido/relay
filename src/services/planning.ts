@@ -5,7 +5,7 @@ import type { AppDatabase } from "../lib/db";
 import { activity, type Event, type Project, type Task } from "../lib/db/schema";
 import { dateInTimezone, dateOnlySchema, instantToLocal } from "../lib/dates";
 import { getPreferences, listWorkingHoursOverrides, timezoneSchema } from "../lib/preferences";
-import { computeDayCapacity, resolveDayWorkingWindow, taskMinutes, type DayCapacity } from "../lib/capacity";
+import { computeDayCapacity, isDayBlocked, resolveDayWorkingWindow, taskMinutes, type DayCapacity } from "../lib/capacity";
 import { summarySentence, todayTimeline, type TodayTimeline } from "../lib/today";
 import { AppError } from "../lib/errors";
 import { getProjectProgress, listProjects, projectStatuses, type ProjectProgress } from "./projects";
@@ -250,7 +250,8 @@ export function findFreeSlots(
 
   // Gather all timed busy intervals from events and direct task blocks.
   const rawBusy: Array<[number, number]> = [];
-  for (const e of listEvents(db, ownerId)) {
+  const allEvents = listEvents(db, ownerId);
+  for (const e of allEvents) {
     if (e.allDay || !e.start || !e.end) continue;
     const s = Date.parse(e.start);
     const en = Date.parse(e.end);
@@ -278,6 +279,8 @@ export function findFreeSlots(
   for (let offset = 0; offset < spanDays; offset++) {
     const day = startPlain.add({ days: offset });
     const dayStr = day.toString();
+    // An all-day event makes the whole day unavailable.
+    if (isDayBlocked(dayStr, allEvents, timezone)) continue;
     let windowStartZdt: Temporal.ZonedDateTime;
     let windowEndZdt: Temporal.ZonedDateTime;
     if (data.workdayStartHour !== undefined && data.workdayEndHour !== undefined) {

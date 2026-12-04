@@ -116,7 +116,33 @@ export type DayCapacity = {
   completedMinutes: number;
   remainingMinutes: number;
   overbookedMinutes: number;
+  /** All-day events covering this date. When non-empty the day is unusable. */
+  blockedBy: Array<{ id: string; title: string }>;
 };
+
+/** All-day events (single, multi-day or recurring) that cover `date`; they make the day unusable. */
+export function dayBlockers(
+  date: string,
+  events: readonly Event[],
+  timezone: string,
+): Array<{ id: string; title: string }> {
+  const blockers: Array<{ id: string; title: string }> = [];
+  for (const ev of events) {
+    if (ev.deletedAt || ev.archivedAt || !ev.allDay || !ev.start || !ev.end) continue;
+    // Look back by the event's span so an occurrence that started earlier still counts.
+    const span = Math.max(1, Temporal.PlainDate.from(ev.start).until(Temporal.PlainDate.from(ev.end)).days);
+    const from = Temporal.PlainDate.from(date).subtract({ days: span }).toString();
+    const covers = expandEventOccurrences(ev, from, date, timezone, 400).some(
+      (occ) => occ.start <= date && date < occ.end,
+    );
+    if (covers) blockers.push({ id: ev.id, title: ev.title });
+  }
+  return blockers;
+}
+
+export function isDayBlocked(date: string, events: readonly Event[], timezone: string): boolean {
+  return dayBlockers(date, events, timezone).length > 0;
+}
 
 function windowBoundsMs(date: string, window: DayWorkingWindow, timezone: string): [number, number] | null {
   if (!window.enabled) return null;
@@ -179,7 +205,9 @@ export function computeDayCapacity(params: {
     eventMinutes = merged.reduce((sum, [s, e]) => sum + Math.round((e - s) / 60_000), 0);
   }
 
-  const usableMinutes = Math.max(0, workingMinutes - eventMinutes);
+  const blockedBy = dayBlockers(date, events, timezone);
+  if (blockedBy.length > 0) eventMinutes = workingMinutes;
+  const usableMinutes = blockedBy.length > 0 ? 0 : Math.max(0, workingMinutes - eventMinutes);
   let plannedMinutes = 0;
   let completedMinutes = 0;
   let remainingMinutes = 0;
@@ -204,6 +232,7 @@ export function computeDayCapacity(params: {
     completedMinutes,
     remainingMinutes,
     overbookedMinutes,
+    blockedBy,
   };
 }
 
