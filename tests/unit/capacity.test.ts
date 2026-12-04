@@ -4,6 +4,7 @@ import {
   DEFAULT_TASK_TYPE_MINUTES,
   DEFAULT_WORKING_HOURS,
   formatMinutes,
+  isDayBlocked,
   parseWorkingHours,
   resolveDayWorkingWindow,
   taskMinutes,
@@ -88,8 +89,6 @@ describe("capacity math", () => {
       makeEvent({ start: "2026-11-23T03:30:00.000Z", end: "2026-11-23T04:30:00.000Z" }),
       // 19:00-21:00 Jakarta (outside 09:00-17:00 -> 0m subtracted)
       makeEvent({ start: "2026-11-23T12:00:00.000Z", end: "2026-11-23T14:00:00.000Z" }),
-      // All-day event -> 0m subtracted
-      makeEvent({ allDay: true, start: "2026-11-23", end: "2026-11-24" }),
     ];
 
     const tasks = [
@@ -163,6 +162,54 @@ describe("capacity math", () => {
       ],
     });
     expect(cap.plannedMinutes).toBe(30 + DEFAULT_TASK_TYPE_MINUTES.Medium);
+  });
+});
+
+describe("all-day blocking", () => {
+  const cap = (date: string, events: Event[], tasks: Task[] = []) =>
+    computeDayCapacity({ date, timezone: "Asia/Jakarta", window: resolveDayWorkingHoursFor(date), events, tasks });
+
+  it("a single-day all-day event leaves the day with no usable time", () => {
+    const ev = makeEvent({ title: "Holiday", allDay: true, start: "2026-11-23", end: "2026-11-24" });
+    const c = cap("2026-11-23", [ev]);
+    expect(c.usableMinutes).toBe(0);
+    expect(c.eventMinutes).toBe(c.workingMinutes);
+    expect(c.blockedBy).toEqual([{ id: ev.id, title: "Holiday" }]);
+    expect(cap("2026-11-24", [ev]).blockedBy).toEqual([]);
+    expect(cap("2026-11-24", [ev]).usableMinutes).toBe(480);
+  });
+
+  it("a 3-day all-day event blocks all three days and nothing else", () => {
+    const ev = makeEvent({ allDay: true, start: "2026-11-23", end: "2026-11-26" });
+    for (const d of ["2026-11-23", "2026-11-24", "2026-11-25"]) expect(isDayBlocked(d, [ev], "Asia/Jakarta")).toBe(true);
+    expect(isDayBlocked("2026-11-26", [ev], "Asia/Jakarta")).toBe(false);
+    expect(isDayBlocked("2026-11-22", [ev], "Asia/Jakarta")).toBe(false);
+  });
+
+  it("a recurring all-day event blocks each occurrence, including multi-day ones", () => {
+    const ev = makeEvent({
+      allDay: true,
+      start: "2026-11-23",
+      end: "2026-11-25",
+      recurrenceRule: { frequency: "weekly", interval: 1, weekdays: [1] },
+    });
+    expect(isDayBlocked("2026-11-30", [ev], "Asia/Jakarta")).toBe(true);
+    expect(isDayBlocked("2026-12-01", [ev], "Asia/Jakarta")).toBe(true);
+    expect(isDayBlocked("2026-12-02", [ev], "Asia/Jakarta")).toBe(false);
+  });
+
+  it("a timed event does not block the day", () => {
+    const c = cap("2026-11-23", [makeEvent({})]);
+    expect(c.blockedBy).toEqual([]);
+    expect(c.usableMinutes).toBe(420);
+  });
+
+  it("ignores deleted all-day events and shows tasks on a blocked day as overbooked", () => {
+    const gone = makeEvent({ allDay: true, start: "2026-11-23", end: "2026-11-24", deletedAt: "2026-11-22T00:00:00.000Z" });
+    expect(isDayBlocked("2026-11-23", [gone], "Asia/Jakarta")).toBe(false);
+    const ev = makeEvent({ allDay: true, start: "2026-11-23", end: "2026-11-24" });
+    const c = cap("2026-11-23", [ev], [makeTask({ taskType: "Medium" })]);
+    expect(c.overbookedMinutes).toBe(DEFAULT_TASK_TYPE_MINUTES.Medium);
   });
 });
 

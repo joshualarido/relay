@@ -274,11 +274,11 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
         end: "2026-12-01T15:00:00+07:00",
         timezone: "Asia/Jakarta",
       });
-      // All-day event should not block timed slots
+      // An all-day event on a different day must not affect this day's slots
       const allDay = aliceHandlers.create_event({
         title: "Release day",
-        start: "2026-12-01",
-        end: "2026-12-02",
+        start: "2026-12-02",
+        end: "2026-12-03",
         allDay: true,
         timezone: "Asia/Jakarta",
       });
@@ -332,6 +332,29 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
       aliceHandlers.delete_event({ id: e2.id });
       aliceHandlers.delete_event({ id: e3.id });
       aliceHandlers.delete_event({ id: allDay.id });
+    });
+  });
+
+  describe("find_free_slots on blocked days", () => {
+    it("offers no slots on a day covered by an all-day event, even with explicit hours", () => {
+      const block = aliceHandlers.create_event({
+        title: "Conference",
+        start: "2026-12-08",
+        end: "2026-12-10",
+        allDay: true,
+        timezone: "Asia/Jakarta",
+      });
+      const res = aliceHandlers.find_free_slots({
+        startDate: "2026-12-07",
+        endDate: "2026-12-10",
+        durationMinutes: 60,
+        workdayStartHour: 9,
+        workdayEndHour: 17,
+        timezone: "Asia/Jakarta",
+        excludePast: false,
+      });
+      expect([...new Set(res.slots.map((s) => s.date))]).toEqual(["2026-12-07", "2026-12-10"]);
+      aliceHandlers.delete_event({ id: block.id });
     });
   });
 
