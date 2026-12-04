@@ -692,6 +692,9 @@ a.glance-next:hover, a.glance-next:focus-visible { border-color: var(--primary);
 .momentum-track { height: 6px; border-radius: 999px; background: var(--secondary); overflow: hidden; }
 .momentum-track > span { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width 240ms cubic-bezier(0.2, 0, 0, 1); }
 .momentum-breakdown { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: .8125rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.momentum-caption { font-size: .75rem; color: var(--muted-foreground); }
+.momentum-run { font-size: .8125rem; font-weight: 500; color: var(--foreground); font-variant-numeric: tabular-nums; }
+.momentum-run[data-broken=true] { color: var(--warning); }
 .momentum-chart { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; align-items: end; height: 96px; padding-top: 4px; }
 .momentum-chart[data-window="30"] { gap: 3px; }
 .momentum-chart[data-window="90"] { gap: 2px; }

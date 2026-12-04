@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import type { Project, Task } from "@/lib/db/schema";
+import type { Event, Project, Task } from "@/lib/db/schema";
+import type { DayWorkingWindow, WeeklyWorkingHours } from "@/lib/capacity";
 import { computeMomentum, contributionLevel, contributionRows, type DailyBar, type MomentumWindow } from "@/lib/momentum";
 import { projectHref } from "@/lib/links";
 import { MomentumFlame } from "./momentum-flame";
@@ -49,18 +50,31 @@ export function TodayProgress({
   projects,
   timezone,
   now,
+  workingHours,
+  workingHoursOverrides,
+  events,
 }: {
   tasks: Task[];
   projects: Project[];
   timezone: string;
   now: string;
+  workingHours: WeeklyWorkingHours;
+  workingHoursOverrides: Record<string, DayWorkingWindow>;
+  events: Event[];
 }) {
   const [windowDays, setWindowDays] = useState<MomentumWindow>(7);
 
   const report = useMemo(
-    () => computeMomentum(tasks, projects, timezone, windowDays, now),
-    [tasks, projects, timezone, windowDays, now],
+    () => computeMomentum(tasks, projects, timezone, windowDays, now, { workingHours, workingHoursOverrides, events }),
+    [tasks, projects, timezone, windowDays, now, workingHours, workingHoursOverrides, events],
   );
+  const broken = report.breakDays > 0;
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const runLine = broken
+    ? ["Broken", plural(report.breakDays, "idle day"), ...(report.missedTasks > 0 ? [plural(report.missedTasks, "missed task")] : [])].join(" · ")
+    : report.streakDays > 0
+      ? `Streak ${plural(report.streakDays, "day")}`
+      : report.missedTasks > 0 ? plural(report.missedTasks, "missed task") : null;
 
   const maxCount = Math.max(1, ...report.dailyBars.map((b) => b.count));
   const deltaText =
@@ -89,6 +103,7 @@ export function TodayProgress({
       </div>
 
       <div className="momentum-hero">
+        <p className="momentum-caption">Momentum · today</p>
         <div className="momentum-score-row">
           <span className="momentum-number-wrap"><MomentumFlame score={report.score} /><span className="momentum-number">{report.score}</span></span>
           <span className="momentum-denom">/ 100</span>
@@ -100,6 +115,8 @@ export function TodayProgress({
         <div className="momentum-track" role="progressbar" aria-valuenow={report.score} aria-valuemin={0} aria-valuemax={100} aria-label="Momentum score">
           <span style={{ width: `${report.score}%` }} />
         </div>
+
+        {runLine && <p className="momentum-run" data-broken={broken || report.streakDays === 0}>{runLine}</p>}
 
         <p className="momentum-breakdown">
           <span>{report.completedCount} completed{deltaText ? ` (${deltaText})` : ""}</span>
