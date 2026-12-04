@@ -1520,3 +1520,7 @@ body.is-touch-card-dragging .project-row { touch-action: none; }
 .agenda-capacity[data-blocked="true"] { color: var(--foreground); font-weight: 600; }
 .calendar-frame[data-view="Agenda"] .agenda-day-header { display: none !important; }
 .agenda-group-label { display: block; padding: 10px 12px 2px; font-size: .75rem; font-weight: 600; color: var(--muted-foreground); }
+.today-blocked {
+  grid-column: 1 / -1; margin: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: .875rem; font-weight: 600;
+  background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--muted-foreground) 18%, transparent) 6px 7px), var(--secondary);
+}

@@ -1297,6 +1297,19 @@ export function ManualCalendar({
     if (r.kind === "task" && !firstUntimedIds.has(r.date)) firstUntimedIds.set(r.date, r.id);
   }
 
+  // One label card per blocked day (Week and Month), pinned above the day's other cards.
+  const blockedLabels: Array<{ iso: string; text: string }> = [];
+  if (view !== "Agenda" && visibleRange) {
+    let day = Temporal.PlainDate.from(visibleRange.start);
+    const last = Temporal.PlainDate.from(visibleRange.end);
+    for (let i = 0; i < 45 && Temporal.PlainDate.compare(day, last) < 0; i++, day = day.add({ days: 1 })) {
+      const blockers = dayBlockers(day.toString(), events, timezone);
+      if (blockers.length > 0) {
+        blockedLabels.push({ iso: day.toString(), text: `Unavailable · ${blockers[0].title}${blockers.length > 1 ? ` +${blockers.length - 1}` : ""}` });
+      }
+    }
+  }
+
   // Agenda shows a single day; its header carries the date, the Today pill and the capacity line.
   const agendaIso = visibleRange?.start ?? activeDate;
   const agendaIsToday = agendaIso === dateInTimezone(new Date().toISOString(), timezone);
@@ -1516,8 +1529,17 @@ export function ManualCalendar({
           eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
           popoverClass="calendar-more-popover"
           eventAllow={eventAllow}
-          events={visibleRecords
-            .map((r) => ({
+          events={[
+            ...blockedLabels.map((b) => ({
+              id: `blocked:${b.iso}`,
+              title: b.text,
+              start: b.iso,
+              allDay: true,
+              editable: false,
+              color: "transparent",
+              extendedProps: { kind: "blocked", order: -1 },
+            })),
+            ...visibleRecords.map((r) => ({
               id: `${r.kind}:${r.id}`,
               title: r.title,
               start: r.start,
@@ -1544,7 +1566,8 @@ export function ManualCalendar({
                 order: r.kind === "project" ? 0 : r.kind === "event" ? (r.allDay ? 1 : 2) : 10 + r.order,
                 firstUntimed: firstUntimedIds.get(r.date) === r.id,
               },
-            }))}
+            })),
+          ]}
           dayHeaderContent={(arg) => {
             if (view === "Month") return arg.text;
             const iso = isoOf(arg.date);
@@ -1587,16 +1610,10 @@ export function ManualCalendar({
             );
           }}
           dayCellTopContent={(info) => {
-            const blockers = dayBlockers(isoOf(info.date), events, timezone);
             return (
               <>
                 {view === "Month" && <span className={`calendar-date-num${info.isToday ? " calendar-date-circle" : ""}`}>{info.dayNumberText}</span>}
                 {info.isToday && view === "Month" && <span className="calendar-today-word">Today</span>}
-                {blockers.length > 0 && (
-                  <span className="calendar-blocked-label" data-blocked="true">
-                    Unavailable · {blockers[0].title}{blockers.length > 1 ? ` +${blockers.length - 1}` : ""}
-                  </span>
-                )}
               </>
             );
           }}
@@ -1604,6 +1621,9 @@ export function ManualCalendar({
             void handleEventResize(info);
           }}
           eventContent={(info) => {
+            if (info.event.extendedProps.kind === "blocked") {
+              return <div className="calendar-blocked-label" data-blocked="true">{info.event.title}</div>;
+            }
             const kind = info.event.extendedProps.display as Kind;
             const id = info.event.extendedProps.linkId as string;
             const taskType = info.event.extendedProps.taskType as Task["taskType"] | undefined;
@@ -1668,12 +1688,6 @@ export function ManualCalendar({
           listItemEventInnerClass="agenda-item-inner"
           listDayFormat={{ year: "numeric", month: "long", day: "numeric" }}
           listDayAltFormat={{ weekday: "long" }}
-          listDayHeaderContent={(h) => (
-            <span className="agenda-day-label">
-              {h.text}
-              {h.level === 0 && h.isToday && <span className="agenda-today-pill">Today</span>}
-            </span>
-          )}
           dayCellClass={dayCellClass}
           eventAfterClass={eventAfterClass}
         />
