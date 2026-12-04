@@ -589,6 +589,23 @@ progress::-moz-progress-bar { background: var(--primary); }
 .swipe-row[data-swiping=left] .swipe-underlay-left { opacity: 1; }
 .swipe-underlay-right[data-ready=true] { background: var(--primary); color: var(--primary-foreground); }
 .swipe-underlay-left[data-ready=true] { background: var(--task-deadline); color: #FFFFFF; }
+/* Desktop: two-finger swipe must not trigger browser back/forward. */
+.today-list, .today-queue, .task-list, .swipe-row { overscroll-behavior-x: none; }
+/* Desktop: hover Tomorrow button; touch-only layouts rely on the swipe. */
+.swipe-tomorrow-button {
+  display: none; position: absolute; z-index: 2; top: 50%; right: 8px; transform: translateY(-50%);
+  width: 28px; height: 28px; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--background); color: var(--muted-foreground); opacity: 0; transition: opacity .15s ease-out;
+}
+.swipe-tomorrow-button:hover { background: var(--secondary); color: var(--foreground); }
+@media (hover: hover) and (pointer: fine) {
+  .swipe-tomorrow-button { display: inline-grid; }
+  .swipe-row:hover .swipe-tomorrow-button, .swipe-row:focus-within .swipe-tomorrow-button { opacity: 1; }
+  .swipe-row[data-swiping] .swipe-tomorrow-button { opacity: 0; }
+  /* Project cards already carry grip and menu buttons on the right. */
+  .task-card-swipe .swipe-tomorrow-button { top: 8px; right: 72px; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .swipe-tomorrow-button { transition: none; } }
 .complete-mark { width: 24px; height: 24px; min-height: 24px; display: grid; place-items: center; color: var(--primary-foreground); border-radius: 6px; background: var(--primary); }
 
 /* Today: one timeline of the day + Progress column on desktop */
