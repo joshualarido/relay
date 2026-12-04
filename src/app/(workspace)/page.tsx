@@ -1,7 +1,7 @@
 import { Temporal } from "temporal-polyfill";
 import { requireUserId } from "@/lib/auth";
 import { getDatabase } from "@/lib/db";
-import { getCachedPreferences, getCachedProjects, getCachedTasks } from "@/lib/request-data";
+import { getCachedEvents, getCachedPreferences, getCachedProjects, getCachedTasks, getCachedWorkingHoursOverrides } from "@/lib/request-data";
 import { advanceMissedRecurringTasks } from "@/services/tasks";
 import { todayTimeline } from "@/lib/today";
 import { formatMinutes } from "@/lib/capacity";
@@ -65,7 +65,8 @@ export default async function TodayPage({ searchParams }: {
         </TodaySwap>
       </div>
       <aside className="today-secondary" aria-label="Progress">
-        <TodayProgress tasks={allTasks} projects={projects} timezone={timezone} now={nowIso} />
+        <TodayProgress tasks={allTasks} projects={projects} timezone={timezone} now={nowIso}
+          workingHours={prefs.workingHours} workingHoursOverrides={getCachedWorkingHoursOverrides(ownerId)} events={getCachedEvents(ownerId)} />
       </aside>
     </div>
     {query.event ? <EventSelection key={`${query.event}:${query.occurrence ?? ""}`} db={db} ownerId={ownerId} id={query.event} occurrenceDate={query.occurrence} projects={allProjects} tasks={allTasks} timezone={timezone} />
