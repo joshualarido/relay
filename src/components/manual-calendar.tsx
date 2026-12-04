@@ -21,6 +21,7 @@ import "@fullcalendar/react/themes/classic/theme.css";
 import type { Event, Project, Task } from "@/lib/db/schema";
 import {
   computeDayCapacity,
+  dayBlockers,
   DEFAULT_TASK_TYPE_MINUTES,
   DEFAULT_WORKING_HOURS,
   taskMinutes,
@@ -66,8 +67,8 @@ const taskTypeColors: Record<Task["taskType"], string> = {
 };
 const icons = { project: Flag, task: CircleCheck, event: Clock };
 
-// Time-agnostic views: no time grid. Agenda is a month list, Week is a one-week day grid.
-const VIEWS = { Agenda: "listMonth", Week: "dayGridWeek", Month: "dayGridMonth" } as const;
+// Time-agnostic views: no time grid. Agenda is a one-day list, Week is a one-week day grid.
+const VIEWS = { Agenda: "listDay", Week: "dayGridWeek", Month: "dayGridMonth" } as const;
 type ViewName = keyof typeof VIEWS;
 const VIEW_PARAM_MAP: Record<string, ViewName> = {
   agenda: "Agenda",
@@ -1273,10 +1274,74 @@ export function ManualCalendar({
     [tasks, dismissedTaskIds],
   );
 
-  const dayCellClass = useCallback(
-    (info: { isToday: boolean }) => (info.isToday ? "calendar-day-cell calendar-today" : "calendar-day-cell"),
-    [],
+  const isoOf = useCallback((d: Date) => dateInTimezone(d.toISOString(), timezone), [timezone]);
+  const capacityFor = useCallback(
+    (iso: string) => {
+      const win = resolveDayWorkingWindow(iso, workingHours, workingHoursOverrides[iso]);
+      return { win, cap: computeDayCapacity({ date: iso, timezone, window: win, events, tasks, taskTypeMinutes }) };
+    },
+    [workingHours, workingHoursOverrides, timezone, events, tasks, taskTypeMinutes],
   );
+  const dayCellClass = useCallback(
+    (info: { isToday: boolean; date: Date }) => {
+      const blocked = view !== "Agenda" && dayBlockers(isoOf(info.date), events, timezone).length > 0;
+      return `calendar-day-cell${info.isToday ? " calendar-today" : ""}${blocked ? " is-blocked" : ""}`;
+    },
+    [view, isoOf, events, timezone],
+  );
+
+  // Records on one day that have no time (tasks). The first one carries the "No time set" label in Agenda.
+  const visibleRecords = records.filter((r) => enabled[r.display]);
+  const firstUntimedIds = new Map<string, string>();
+  for (const r of [...visibleRecords].sort((a, b) => a.order - b.order)) {
+    if (r.kind === "task" && !firstUntimedIds.has(r.date)) firstUntimedIds.set(r.date, r.id);
+  }
+
+  // Agenda shows a single day; its header carries the date, the Today pill and the capacity line.
+  const agendaIso = visibleRange?.start ?? activeDate;
+  const agendaIsToday = agendaIso === dateInTimezone(new Date().toISOString(), timezone);
+  const agendaHeading = (() => {
+    const d = new Date(`${agendaIso}T12:00:00Z`);
+    const weekday = d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+    return `${weekday}, ${d.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}`;
+  })();
+  const agendaCapacity = (() => {
+    if (view !== "Agenda") return "";
+    const { win, cap } = capacityFor(agendaIso);
+    if (cap.blockedBy.length > 0) return `Blocked by ${cap.blockedBy.map((b) => b.title).join(", ")}`;
+    if (!win.enabled) return "Day off";
+    const free = Math.max(0, cap.usableMinutes - cap.plannedMinutes);
+    return `${formatMinutes(free)} free of ${formatMinutes(cap.workingMinutes)} · ${formatMinutes(cap.plannedMinutes)} planned`;
+  })();
+
+  function goToday() {
+    ref.current?.getApi().today();
+    const nextDate = dateInTimezone(new Date().toISOString(), timezone);
+    setActiveDate(nextDate);
+    updateUrl((q) => q.set("date", nextDate));
+  }
+
+  // Agenda: left/right arrows step one day (plain keys only, never while typing or in a dialog).
+  useEffect(() => {
+    if (view !== "Agenda") return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest("input, textarea, select, [contenteditable], [role=dialog], [role=slider], [role=menu]")) return;
+      if (scheduleOpen && pickedItem) return;
+      const api = ref.current?.getApi();
+      if (!api) return;
+      e.preventDefault();
+      if (e.key === "ArrowLeft") api.prev();
+      else api.next();
+      const nextDate = dateInTimezone(api.getDate().toISOString(), timezone);
+      setActiveDate(nextDate);
+      updateUrl((q) => q.set("date", nextDate));
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [view, scheduleOpen, pickedItem, timezone, updateUrl]);
   const eventAllow = useCallback((span: { allDay: boolean }, moving: { allDay: boolean } | null) => span.allDay === moving?.allDay, []);
   const eventAfterClass = useCallback(
     (info: { isEndResizable: boolean }) => (info.isEndResizable ? "calendar-event-resizer" : ""),
@@ -1350,8 +1415,21 @@ export function ManualCalendar({
       </div>
 
       <div className="calendar-controls items-center">
-        <h2 aria-live="polite">{title}</h2>
+        {view === "Agenda" ? (
+          <div className="agenda-heading" aria-live="polite">
+            <h2>
+              {agendaHeading}
+              {agendaIsToday && <span className="agenda-today-pill" suppressHydrationWarning>Today</span>}
+            </h2>
+            <p className="agenda-capacity" data-blocked={agendaCapacity.startsWith("Blocked") ? "true" : undefined}>{agendaCapacity}</p>
+          </div>
+        ) : (
+          <h2 aria-live="polite">{title}</h2>
+        )}
         <div className="flex gap-2">
+          <Button variant="outline" aria-label="Go to today" onClick={goToday}>
+            Today
+          </Button>
           <Button
             variant="outline"
             aria-label="Previous period"
@@ -1438,8 +1516,7 @@ export function ManualCalendar({
           eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
           popoverClass="calendar-more-popover"
           eventAllow={eventAllow}
-          events={records
-            .filter((r) => enabled[r.display])
+          events={visibleRecords
             .map((r) => ({
               id: `${r.kind}:${r.id}`,
               title: r.title,
@@ -1464,34 +1541,40 @@ export function ManualCalendar({
                 minutes: r.minutes,
                 date: r.date,
                 open: r.open,
-                order: r.kind === "project" ? 0 : r.kind === "event" ? 1 : 10 + r.order,
+                order: r.kind === "project" ? 0 : r.kind === "event" ? (r.allDay ? 1 : 2) : 10 + r.order,
+                firstUntimed: firstUntimedIds.get(r.date) === r.id,
               },
             }))}
           dayHeaderContent={(arg) => {
             if (view === "Month") return arg.text;
-            const iso = dateInTimezone(arg.date.toISOString(), timezone);
-            const win = resolveDayWorkingWindow(iso, workingHours, workingHoursOverrides[iso]);
-            const cap = computeDayCapacity({
-              date: iso,
-              timezone,
-              window: win,
-              events,
-              tasks,
-              taskTypeMinutes,
-            });
+            const iso = isoOf(arg.date);
+            const { win, cap } = capacityFor(iso);
             const over = cap.overbookedMinutes > 0;
+            const blocked = cap.blockedBy.length > 0;
             return (
               <div className="calendar-day-header-stack">
-                <span>{arg.text}</span>
+                {arg.isToday ? (
+                  <span className="calendar-today-head">
+                    <span>{arg.weekdayText}</span>
+                    <span className="calendar-date-circle">{arg.dayNumberText}</span>
+                    <span className="calendar-today-word">Today</span>
+                  </span>
+                ) : (
+                  <span>{arg.text}</span>
+                )}
                 <span
-                  className={`calendar-capacity-pill${over ? " is-overbooked" : ""}${!win.enabled ? " is-off" : ""}`}
+                  className={`calendar-capacity-pill${over ? " is-overbooked" : ""}${!win.enabled ? " is-off" : ""}${blocked ? " is-blocked" : ""}`}
                   title={
-                    win.enabled
-                      ? `${formatMinutes(cap.plannedMinutes)} planned / ${formatMinutes(cap.usableMinutes)} usable (${win.start}–${win.end})`
-                      : "Day off"
+                    blocked
+                      ? `Blocked by ${cap.blockedBy.map((x) => x.title).join(", ")}`
+                      : win.enabled
+                        ? `${formatMinutes(cap.plannedMinutes)} planned / ${formatMinutes(cap.usableMinutes)} usable (${win.start}–${win.end})`
+                        : "Day off"
                   }
                 >
-                  {win.enabled ? (
+                  {blocked ? (
+                    "Blocked"
+                  ) : win.enabled ? (
                     <>
                       {formatMinutes(cap.plannedMinutes)}
                       <span className="calendar-capacity-of">/{formatMinutes(cap.usableMinutes)}</span>
@@ -1501,6 +1584,20 @@ export function ManualCalendar({
                   )}
                 </span>
               </div>
+            );
+          }}
+          dayCellTopContent={(info) => {
+            const blockers = dayBlockers(isoOf(info.date), events, timezone);
+            return (
+              <>
+                {view === "Month" && <span className={`calendar-date-num${info.isToday ? " calendar-date-circle" : ""}`}>{info.dayNumberText}</span>}
+                {info.isToday && view === "Month" && <span className="calendar-today-word">Today</span>}
+                {blockers.length > 0 && (
+                  <span className="calendar-blocked-label" data-blocked="true">
+                    Unavailable · {blockers[0].title}{blockers.length > 1 ? ` +${blockers.length - 1}` : ""}
+                  </span>
+                )}
+              </>
             );
           }}
           eventResize={(info) => {
@@ -1516,6 +1613,10 @@ export function ManualCalendar({
             const recordColor = taskType ? taskTypeColors[taskType] : colors[kind];
             const Icon = icons[kind];
             return (
+              <>
+              {view === "Agenda" && Boolean(info.event.extendedProps.firstUntimed) && (
+                <span className="agenda-group-label">No time set</span>
+              )}
               <Link
                 href={href(kind, id, occurrenceDate)}
                 scroll={false}
@@ -1552,12 +1653,14 @@ export function ManualCalendar({
                   return text ? <span className={`calendar-record-tag${text === "All day" ? " is-all-day" : ""}`} aria-hidden="true">{text}</span> : null;
                 })()}
               </Link>
+              </>
             );
           }}
           nowIndicator={true}
           nowIndicatorLineClass="cal-now-line"
           nowIndicatorDotClass="cal-now-dot"
           nowIndicatorHeaderClass="cal-now-label"
+          noEventsContent="Nothing planned"
           listDayClass="agenda-day"
           listDayHeaderClass="agenda-day-header"
           listItemEventClass={(i) => (i.event.allDay ? "agenda-item" : "agenda-item is-timed")}
