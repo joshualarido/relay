@@ -16,6 +16,9 @@ import { TodaySwap } from "@/components/today-swap";
 import { TaskSelection } from "@/components/task-selection";
 import { EventSelection } from "@/components/event-selection";
 import { CaptureButton } from "@/components/capture-dialog";
+import { AlertsBell } from "@/components/alerts-bell";
+import { getNeglectedState } from "@/services/planning";
+import { buildAlerts } from "@/lib/alerts";
 
 export default async function TodayPage({ searchParams }: {
   searchParams: Promise<{ task?: string; focus?: string; event?: string; occurrence?: string }>;
@@ -36,12 +39,16 @@ export default async function TodayPage({ searchParams }: {
   const projectNames = Object.fromEntries(projects.map((p) => [p.id, p.name]));
   const dateLabel = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day.today}T12:00:00Z`));
   const todayTasks = [...day.overdue, ...day.tasks];
+  const alerts = buildAlerts(getNeglectedState(db, ownerId, { timezone, now: nowIso }), getCachedTasks(ownerId), projects);
 
   return <div className="page today-page">
     <TodayShortcuts tasks={todayTasks} />
     <header className="today-header">
       <div><p className="today-eyebrow">{dateLabel}</p><h1>Today</h1></div>
-      {day.dayState !== "empty" && <CaptureButton />}
+      <div className="today-header-actions">
+        <AlertsBell alerts={alerts} today={day.today} tomorrow={tomorrow.toPlainDate().toString()} />
+        {day.dayState !== "empty" && <CaptureButton />}
+      </div>
     </header>
     <TodayGlance day={day} timezone={timezone} projectNames={projectNames} />
     <div className="today-layout">

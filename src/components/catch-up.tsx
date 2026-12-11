@@ -30,6 +30,21 @@ const dueText = (task: Task, timezone: string) => {
 };
 
 function CatchUpRow({ task, today, tomorrow, timezone }: { task: Task; today: string; tomorrow: string; timezone: string }) {
+  return <li className="today-row catch-up-row" data-task-row={task.id}>
+    <div className="today-row-body">
+      <Link className="task-title" data-task-link={task.id} href={`/?task=${task.id}`} title="Edit task (E)" scroll={false}>{task.title}</Link>
+      <span className="today-meta">Planned {dueText(task, timezone)}</span>
+    </div>
+    <MoveActions task={task} today={today} tomorrow={tomorrow} />
+  </li>;
+}
+
+type MovableTask = Pick<Task, "id" | "title" | "revision" | "dueDate" | "dueAt">;
+
+/** Today / Tomorrow / Pick date for one task; clears legacy due fields so the planned day wins. */
+export function MoveActions({ task, today, tomorrow, pickLabel = "Pick date", children }: {
+  task: MovableTask; today: string; tomorrow: string; pickLabel?: string; children?: React.ReactNode;
+}) {
   const router = useRouter(), inputId = useId();
   const [pending, setPending] = useState(false), [error, setError] = useState(""), [picking, setPicking] = useState(false);
   async function move(executionDate: string) {
@@ -49,11 +64,7 @@ function CatchUpRow({ task, today, tomorrow, timezone }: { task: Task; today: st
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not move task. Try again."); }
     finally { setPending(false); }
   }
-  return <li className="today-row catch-up-row" data-task-row={task.id}>
-    <div className="today-row-body">
-      <Link className="task-title" data-task-link={task.id} href={`/?task=${task.id}`} title="Edit task (E)" scroll={false}>{task.title}</Link>
-      <span className="today-meta">Planned {dueText(task, timezone)}</span>
-    </div>
+  return <>
     <div className="catch-up-actions" role="group" aria-label={`Move ${task.title}`}>
       <Button variant="ghost" disabled={pending} onClick={() => move(today)}>Today</Button>
       <Button variant="ghost" disabled={pending} onClick={() => move(tomorrow)}>Tomorrow</Button>
@@ -63,8 +74,9 @@ function CatchUpRow({ task, today, tomorrow, timezone }: { task: Task; today: st
           <input id={inputId} name="date" type="date" min={today} defaultValue={tomorrow} required autoFocus disabled={pending} />
           <Button type="submit" variant="outline" disabled={pending}>Move</Button>
         </form>
-        : <Button variant="ghost" disabled={pending} onClick={() => setPicking(true)}>Pick date</Button>}
+        : <Button variant="ghost" disabled={pending} onClick={() => setPicking(true)}>{pickLabel}</Button>}
+      {children}
     </div>
     {error && <p role="alert" className="error-message text-sm today-row-error">{error}</p>}
-  </li>;
+  </>;
 }
