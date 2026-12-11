@@ -48,7 +48,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "get_today",
     {
       title: "Get Today",
-      description: "Today in Relay's model: capacity (working window, usable vs planned minutes), the ordered task queue (tasks have no clock times), summary.nextTask (first open task = Next up), summary.next (next timed event/deadline), fixed schedule (events + project deadlines), overdue tasks, and active projects.",
+      description: "Today in Relay's model: capacity (working window, usable vs planned minutes), the ordered task queue (tasks have no clock times), summary.nextTask (first open task = Next up), summary.next (next timed event/deadline), fixed schedule (events + project deadlines), overdue tasks, active projects, and projectsTouched / projectSwitches / focusProjects for today.",
       inputSchema: getTodayInputSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -125,7 +125,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "get_day_plans",
     {
       title: "Get Day Plans",
-      description: "For each day in a range (default: 7 days from today): working window, usable minutes (window minus timed events), planned minutes, loadPercent, overbooked minutes, the ordered task queue, and fixed items (events, project deadlines). The main tool for planning days and weeks.",
+      description: "For each day in a range (default: 7 days from today): working window, usable minutes (window minus timed events), planned minutes, loadPercent, overbooked minutes, the ordered task queue, fixed items (events, project deadlines), projectsTouched, projectSwitches (project changes in queue order) and focusProjects (1 on a short or event-heavy day, else 2). The main tool for planning days and weeks.",
       inputSchema: getDayPlansInputSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -138,7 +138,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "reorder_day",
     {
       title: "Reorder Day",
-      description: "Set the order of one day's task queue. Pass every open task planned that day, first = do first. Undoable.",
+      description: "Set the order of one day's task queue. Pass every open task planned that day as orderedIds, first = do first; or pass groupByProject: true (no orderedIds) to group the day by project automatically. Undoable.",
       inputSchema: reorderDayInputSchema,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },

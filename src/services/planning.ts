@@ -6,7 +6,8 @@ import { activity, type Event, type Project, type Task } from "../lib/db/schema"
 import { dateInTimezone, dateOnlySchema, instantToLocal } from "../lib/dates";
 import { getPreferences, listWorkingHoursOverrides, timezoneSchema } from "../lib/preferences";
 import { computeDayCapacity, isDayBlocked, resolveDayWorkingWindow, taskMinutes, type DayCapacity } from "../lib/capacity";
-import { summarySentence, todayTimeline, type TodayTimeline } from "../lib/today";
+import { planDayFocus, summarySentence, todayTimeline, type TodayTimeline } from "../lib/today";
+import type { DayFocus } from "../lib/grouping";
 import { AppError } from "../lib/errors";
 import { getProjectProgress, listProjects, projectStatuses, type ProjectProgress } from "./projects";
 import { listTasks, taskStatuses } from "./tasks";
@@ -21,7 +22,7 @@ export type TodayContext = TodayTimeline & {
   timezone: string;
   summarySentence: string;
   activeProjects: Array<Project & { progress: ProjectProgress }>;
-};
+} & Omit<DayFocus, "focusCount">;
 
 export function getTodayContext(
   db: Pick<AppDatabase, "select">,
@@ -41,6 +42,9 @@ export function getTodayContext(
     timezone,
     summarySentence: summarySentence(timeline.summary, timeline.dayState),
     activeProjects,
+    projectsTouched: timeline.focus.projectsTouched,
+    projectSwitches: timeline.focus.projectSwitches,
+    focusProjects: timeline.focus.focusProjects,
   };
 }
 
@@ -645,7 +649,7 @@ export type DayPlanTask = {
   revision: number;
 };
 
-export type DayPlan = DayCapacity & {
+export type DayPlan = DayCapacity & Omit<DayFocus, "focusCount"> & {
   /** The day's task queue in order (open first, then done). */
   queue: DayPlanTask[];
   /** Timed and all-day events plus project deadlines on this day. */
@@ -703,8 +707,14 @@ export function getDayPlans(db: Pick<AppDatabase, "select">, ownerId: string, in
         .filter((p) => p.status !== "Done" && (p.deadline ?? (p.deadlineAt ? dateInTimezone(p.deadlineAt, p.deadlineTimezone ?? timezone) : null)) === date)
         .map((p) => ({ kind: "project-deadline" as const, id: p.id, title: p.name, start: p.deadlineAt, end: null, allDay: !p.deadlineAt })),
     ].sort((a, b) => Number(b.allDay) - Number(a.allDay) || (a.start ?? "").localeCompare(b.start ?? ""));
+    const { projectsTouched, projectSwitches, focusProjects } = planDayFocus(
+      tasks.filter((t) => t.executionDate === date), projects, capacity, prefs.taskTypeMinutes, timezone,
+    );
     days.push({
       ...capacity,
+      projectsTouched,
+      projectSwitches,
+      focusProjects,
       queue,
       fixed,
       loadPercent: capacity.usableMinutes > 0 ? Math.round((capacity.plannedMinutes / capacity.usableMinutes) * 100) : null,

@@ -573,6 +573,41 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
       for (const t of [x, y, rec]) aliceHandlers.delete_task({ id: t.id });
     });
 
+    it("reports project switches and focus projects, and reorder_day groups by project", () => {
+      const now = "2026-12-15T08:00:00+07:00"; // Tuesday, default 09:00–17:00 window
+      const day = "2026-12-15";
+      const p = aliceHandlers.create_project({ name: "Focus P", status: "Active" });
+      const q = aliceHandlers.create_project({ name: "Focus Q", status: "Active", deadline: "2026-12-16" });
+      const r = aliceHandlers.create_project({ name: "Focus R", status: "Active" });
+      const mk = (title: string, projectId: string | undefined, dayOrder: number, important?: boolean) =>
+        aliceHandlers.create_task({ title, projectId, executionDate: day, dayOrder, ...(important ? { important } : {}) });
+      const p1 = mk("P one", p.id, 0);
+      const q1 = mk("Q one", q.id, 1);
+      const p2 = mk("P two", p.id, 2, true);
+      const r1 = mk("R one", r.id, 3);
+      const loose = mk("Loose", undefined, 4);
+
+      const plan = aliceHandlers.get_day_plans({ startDate: day, endDate: day, now }).days[0]!;
+      expect(plan).toMatchObject({ projectsTouched: 3, projectSwitches: 3 });
+      expect(plan.focusProjects).toEqual([{ id: p.id, name: "Focus P" }, { id: q.id, name: "Focus Q" }]);
+      const today = aliceHandlers.get_today({ now });
+      expect(today).toMatchObject({ projectsTouched: 3, projectSwitches: 3 });
+      expect(today.focusProjects.map((f) => f.id)).toEqual([p.id, q.id]);
+
+      expect(() => aliceHandlers.reorder_day({ date: day })).toThrow(/orderedIds/);
+      aliceHandlers.reorder_day({ date: day, groupByProject: true });
+      const grouped = aliceHandlers.get_day_plans({ startDate: day, endDate: day, now }).days[0]!;
+      expect(grouped.queue.map((t) => t.id)).toEqual([p2.id, p1.id, q1.id, r1.id, loose.id]);
+      expect(grouped.projectSwitches).toBe(2);
+
+      // A short day narrows the focus to one project.
+      aliceHandlers.set_working_hours({ date: day, start: "09:00", end: "12:00" });
+      expect(aliceHandlers.get_day_plans({ startDate: day, endDate: day, now }).days[0]!.focusProjects).toEqual([{ id: p.id, name: "Focus P" }]);
+
+      aliceHandlers.set_working_hours({ date: day, reset: true });
+      for (const t of [p1, q1, p2, r1, loose]) aliceHandlers.delete_task({ id: t.id });
+    });
+
     it("rolls back all earlier steps if a later step in batch_apply fails", () => {
       const beforeTasks = aliceHandlers.list_tasks({}).length;
       expect(() =>
