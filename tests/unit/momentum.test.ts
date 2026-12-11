@@ -205,6 +205,33 @@ describe("computeMomentum day classification", () => {
     expect(r.score).toBe(8);
   });
 
+  it("keeps counting a completed task after it is archived", () => {
+    const archived = "2026-11-21T01:00:00Z";
+    const live = week.map((d) => done(d));
+    const archivedLater = live.map((t) => ({ ...t, archivedAt: archived }));
+    const before = computeMomentum(live, [], tz, 7, now, { workingHours: allWeek });
+    const after = computeMomentum(archivedLater, [], tz, 7, now, { workingHours: allWeek });
+    expect(after.completedCount).toBe(before.completedCount);
+    expect(after.completedCount).toBeGreaterThan(0);
+    expect(after.streakDays).toBe(before.streakDays);
+    expect(after.score).toBe(before.score);
+    expect(after.dailyBars).toEqual(before.dailyBars);
+  });
+
+  it("never counts an archived, never-done task as scheduled, missed or idle", () => {
+    const base = week.slice(0, 6).map((d) => done(d)).concat(done("2026-11-20"));
+    const archivedOpen = [1, 2, 3].map(() => makeTask({ executionDate: "2026-11-20", archivedAt: "2026-11-20T12:00:00Z" }));
+    const withArchived = computeMomentum([...base, ...archivedOpen], [], tz, 7, now, { workingHours: allWeek });
+    const without = computeMomentum(base, [], tz, 7, now, { workingHours: allWeek });
+    expect(withArchived.breakDays).toBe(0);
+    expect(withArchived.missedTasks).toBe(0);
+    expect(withArchived.followThroughPct).toBe(without.followThroughPct);
+    expect(withArchived.score).toBe(without.score);
+    // An old archived task does not stretch history back into idle days either.
+    const early = makeTask({ createdAt: "2026-08-01T00:00:00Z", archivedAt: "2026-08-02T00:00:00Z" });
+    expect(computeMomentum([...base, early], [], tz, 7, now, { workingHours: allWeek }).score).toBe(without.score);
+  });
+
   it("counts a 23:30 local completion for that local day", () => {
     // 23:30 Jakarta on Nov 20 = 16:30Z Nov 20; must count for Nov 20, not Nov 21.
     const tasks = [...week.slice(0, 6).map((d) => done(d)), done("2026-11-20", "23:30")];
