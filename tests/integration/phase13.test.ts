@@ -1,13 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { eq } from "drizzle-orm";
-import journal from "../../drizzle/meta/_journal.json";
 import { activity } from "../../src/lib/db/schema";
 import { createTask, getTask, updateTask } from "../../src/lib/tasks";
 import { confirmDeletion, previewDeletion, restoreDeletion, undoOperation } from "../../src/lib/lifecycle";
 import { homeData, searchWorkspace } from "../../src/lib/workbench";
 import { createEvent } from "../../src/lib/events";
 import { testWorkspace } from "../support/auth";
+import { replayMigrations } from "../support/migrations";
 
 
 describe("phase 1.3 planned dates", () => {
@@ -84,9 +83,8 @@ describe("phase 1.3 upgrade", () => {
       .run(JSON.stringify(strip(log.beforeState)), JSON.stringify(strip(log.afterState)), JSON.stringify(strip(log.result)), log.id);
     expect(JSON.stringify(w.db.select().from(activity).all())).not.toContain("plannedDate");
     // Recreate the pre-1.3 schema boundary (0006 adds planned_date), then apply the upgrade.
-    const phase13When = journal.entries.find((e) => e.tag === "0006_fearless_edwin_jarvis")!.when;
-    w.db.$client.exec(`ALTER TABLE task DROP COLUMN planned_date; DELETE FROM __drizzle_migrations WHERE created_at >= ${phase13When}`);
-    migrate(w.db, { migrationsFolder: "./drizzle" });
+    w.db.$client.exec("ALTER TABLE task DROP COLUMN planned_date");
+    replayMigrations(w.db, "0006_fearless_edwin_jarvis", "0009_v3_remove_doing");
     expect(w.db.$client.pragma("integrity_check", { simple: true })).toBe("ok");
     expect(w.db.$client.pragma("foreign_key_check")).toEqual([]);
     expect(getTask(w.db, w.alice.id, t.id).plannedDate).toBeNull();

@@ -1,12 +1,11 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { eq } from "drizzle-orm";
-import journal from "../../drizzle/meta/_journal.json";
 import { activity } from "../../src/lib/db/schema";
 import { createTask, getTask, updateTask } from "../../src/lib/tasks";
 import { requestHash } from "../../src/lib/activity";
 import { confirmDeletion, previewDeletion, restoreDeletion, undoOperation } from "../../src/lib/lifecycle";
 import { testWorkspace } from "../support/auth";
+import { replayMigrations } from "../support/migrations";
 
 let w: Awaited<ReturnType<typeof testWorkspace>>;
 beforeAll(async () => { w = await testWorkspace(); });
@@ -35,9 +34,8 @@ it("upgrades populated legacy rows/history/replay results without losing priorit
     dueDate: t.dueDate, dueAt: t.dueAt, timezone: t.timezone, estimateMinutes: t.estimateMinutes, blockerReason: t.blockerReason, position: t.position };
   w.db.$client.prepare("UPDATE activity SET request_hash=? WHERE id=?").run(requestHash("task-create", null, oldCreate), logs[0].id);
   // Recreate the exact pre-1.2/pre-1.3 schema boundary before applying upgrades.
-  const phase12When = journal.entries.find((e) => e.tag === "0005_phase12_priorities")!.when;
-  w.db.$client.exec(`ALTER TABLE task DROP COLUMN planned_date; ALTER TABLE task DROP COLUMN important; ALTER TABLE task DROP COLUMN urgent; DELETE FROM __drizzle_migrations WHERE created_at >= ${phase12When}`);
-  migrate(w.db, { migrationsFolder: "./drizzle" });
+  w.db.$client.exec("ALTER TABLE task DROP COLUMN planned_date; ALTER TABLE task DROP COLUMN important; ALTER TABLE task DROP COLUMN urgent");
+  replayMigrations(w.db, "0005_phase12_priorities", "0009_v3_remove_doing");
   expect(w.db.$client.pragma("integrity_check", { simple: true })).toBe("ok");
   expect(w.db.$client.pragma("foreign_key_check")).toEqual([]);
   expect(getTask(w.db, w.alice.id, t.id)).toMatchObject({ priority: "High", important: null, urgent: null, title: "Legacy edit" });
