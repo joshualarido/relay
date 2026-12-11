@@ -34,6 +34,9 @@ import {
 import { dateInTimezone } from "@/lib/dates";
 import { expandEventOccurrences, projectRecurringDates } from "@/lib/recurrence";
 import { isShortcutBlocked } from "@/lib/screens";
+import { formatVisibleRange, touchSwipeStep } from "@/lib/calendar-range";
+import { endWheel, initialWheelSwipe, stepWheel, WHEEL_END_MS, type WheelSwipeState } from "@/lib/wheel-swipe";
+import { DRAG_EASE } from "./drag-feel";
 import {
   addMinutesInstant,
   buildEventDropAction,
@@ -1334,27 +1337,133 @@ export function ManualCalendar({
     updateUrl((q) => q.set("date", nextDate));
   }
 
-  // Agenda: left/right arrows step one day (plain keys only, never while typing or in a dialog).
+  // Step one period (a day in Agenda, a week or month otherwise) with a short slide-in.
+  const stepPeriod = useCallback(
+    (dir: -1 | 1) => {
+      const api = ref.current?.getApi();
+      if (!api) return;
+      if (dir < 0) api.prev();
+      else api.next();
+      const nextDate = dateInTimezone(api.getDate().toISOString(), timezone);
+      setActiveDate(nextDate);
+      updateUrl((q) => q.set("date", nextDate));
+      const grid = frameRef.current?.firstElementChild as HTMLElement | null | undefined;
+      if (grid && typeof grid.animate === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        grid.animate(
+          [
+            { transform: `translateX(${dir * 32}px)`, opacity: 0.35 },
+            { transform: "translateX(0)", opacity: 1 },
+          ],
+          { duration: 240, easing: DRAG_EASE },
+        );
+      }
+    },
+    [timezone, updateUrl],
+  );
+  const stepPeriodRef = useRef(stepPeriod);
   useEffect(() => {
-    if (view !== "Agenda") return;
+    stepPeriodRef.current = stepPeriod;
+  });
+
+  // Left/right arrows step one period (plain keys only, never while typing or in a dialog).
+  useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
       const el = e.target as HTMLElement | null;
       if (el?.closest("input, textarea, select, [contenteditable], [role=dialog], [role=slider], [role=menu]")) return;
       if (scheduleOpen && pickedItem) return;
-      const api = ref.current?.getApi();
-      if (!api) return;
       e.preventDefault();
-      if (e.key === "ArrowLeft") api.prev();
-      else api.next();
-      const nextDate = dateInTimezone(api.getDate().toISOString(), timezone);
-      setActiveDate(nextDate);
-      updateUrl((q) => q.set("date", nextDate));
+      stepPeriodRef.current(e.key === "ArrowLeft" ? -1 : 1);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [view, scheduleOpen, pickedItem, timezone, updateUrl]);
+  }, [scheduleOpen, pickedItem]);
+
+  // Week/Month: two-finger trackpad swipe (pixel wheel deltaX) or a quick touch flick steps one
+  // period. Only clearly horizontal gestures count, never during a card drag or when the grid
+  // itself scrolls sideways, so vertical scroll and card drags are left alone.
+  const swipeEnabled = view !== "Agenda";
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame || !swipeEnabled) return;
+    const opts = { canLeft: true, canRight: true, maxOffset: 160, threshold: 70 };
+    const blocked = () =>
+      document.body.classList.contains("is-card-dragging") || frame.scrollWidth > frame.clientWidth + 1;
+    const grid = () => frame.firstElementChild as HTMLElement | null;
+    const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let state: WheelSwipeState = initialWheelSwipe;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const clearTimer = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+    };
+    const setDrag = (px: number) => {
+      const g = grid();
+      if (g && !reduced()) g.style.transform = px ? `translateX(${px * 0.35}px)` : "";
+    };
+    const finish = () => {
+      clearTimer();
+      const result = endWheel(state, performance.now(), opts);
+      state = result.state;
+      setDrag(0);
+      if (result.commit === "right") stepPeriodRef.current(-1);
+      else if (result.commit === "left") stepPeriodRef.current(1);
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.buttons !== 0) return;
+      if (blocked()) {
+        if (state.phase !== "idle") {
+          clearTimer();
+          state = initialWheelSwipe;
+          setDrag(0);
+        }
+        return;
+      }
+      const result = stepWheel(state, { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, now: performance.now() }, opts);
+      if (result.consume) e.preventDefault();
+      if (result.state === state) return;
+      state = result.state;
+      if (state.phase === "horizontal") setDrag(state.offset);
+      if (state.phase === "horizontal" || state.phase === "undecided") {
+        clearTimer();
+        timer = setTimeout(finish, WHEEL_END_MS);
+      }
+    };
+
+    let touch: { x: number; y: number; t: number; dragged: boolean } | null = null;
+    const onTouchStart = (e: TouchEvent) => {
+      touch = e.touches.length === 1 && !blocked() ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now(), dragged: false } : null;
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (!touch) return;
+      if (e.touches.length !== 1 || document.body.classList.contains("is-card-dragging")) touch.dragged = true;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      const start = touch;
+      touch = null;
+      if (!start || start.dragged || blocked()) return;
+      const end = e.changedTouches[0];
+      if (!end) return;
+      const step = touchSwipeStep(end.clientX - start.x, end.clientY - start.y, performance.now() - start.t);
+      if (step) stepPeriodRef.current(step);
+    };
+
+    frame.addEventListener("wheel", onWheel, { passive: false });
+    frame.addEventListener("touchstart", onTouchStart, { passive: true });
+    frame.addEventListener("touchmove", onTouchMove, { passive: true });
+    frame.addEventListener("touchend", onTouchEnd, { passive: true });
+    frame.addEventListener("touchcancel", onTouchStart, { passive: true });
+    return () => {
+      clearTimer();
+      setDrag(0);
+      frame.removeEventListener("wheel", onWheel);
+      frame.removeEventListener("touchstart", onTouchStart);
+      frame.removeEventListener("touchmove", onTouchMove);
+      frame.removeEventListener("touchend", onTouchEnd);
+      frame.removeEventListener("touchcancel", onTouchStart);
+    };
+  }, [swipeEnabled]);
   const eventAllow = useCallback((span: { allDay: boolean }, moving: { allDay: boolean } | null) => span.allDay === moving?.allDay, []);
   const eventAfterClass = useCallback(
     (info: { isEndResizable: boolean }) => (info.isEndResizable ? "calendar-event-resizer" : ""),
@@ -1500,7 +1609,16 @@ export function ManualCalendar({
           firstDay={weekStart}
           headerToolbar={false}
           datesSet={(info) => {
-            setTitle(info.view.title);
+            const viewName = info.view.type === VIEWS.Month ? "Month" : info.view.type === VIEWS.Week ? "Week" : null;
+            setTitle(
+              viewName
+                ? formatVisibleRange(
+                    dateInTimezone(info.view.currentStart.toISOString(), timezone),
+                    dateInTimezone(info.view.currentEnd.toISOString(), timezone),
+                    viewName,
+                  )
+                : info.view.title,
+            );
             const nextStart = dateInTimezone(info.start.toISOString(), timezone);
             const nextEnd = dateInTimezone(info.end.toISOString(), timezone);
             setVisibleRange((prev) => (prev?.start === nextStart && prev?.end === nextEnd ? prev : { start: nextStart, end: nextEnd }));
