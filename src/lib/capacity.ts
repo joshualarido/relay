@@ -1,6 +1,7 @@
 import { Temporal } from "temporal-polyfill";
 import { z } from "zod";
 import type { Event, Task } from "./db/schema";
+import { isLive } from "./live-tasks";
 import { expandEventOccurrences, jsWeekday } from "./recurrence";
 
 const hhmmRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -213,7 +214,7 @@ export function computeDayCapacity(params: {
   let remainingMinutes = 0;
 
   for (const t of tasks) {
-    if (t.deletedAt || t.archivedAt || t.executionDate !== date) continue;
+    if (!isLive(t) || t.executionDate !== date) continue;
     const mins = taskMinutes(t, weights);
     plannedMinutes += mins;
     if (t.status === "Done") completedMinutes += mins;

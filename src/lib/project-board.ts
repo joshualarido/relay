@@ -1,5 +1,6 @@
 import type { Event, Project, Task } from "./db/schema";
 import { dateInTimezone } from "./dates";
+import { isLive, liveTasks } from "./live-tasks";
 
 /** Selection key for the left pane: a project id, or "none" for loose tasks. */
 export const NO_PROJECT = "none";
@@ -22,7 +23,8 @@ export type Summary = { done: number; total: number; next: Deadline | null };
  * and its open tasks' deadlines. Overdue dates count, since they are still the next thing due.
  * A Done project has no next deadline.
  */
-export function summarize(project: Pick<Project, "deadline" | "status"> | null, tasks: Task[]): Summary {
+export function summarize(project: Pick<Project, "deadline" | "status"> | null, allTasks: Task[]): Summary {
+  const tasks = liveTasks(allTasks);
   const done = tasks.filter((t) => t.status === "Done").length;
   if (project?.status === "Done") return { done, total: tasks.length, next: null };
   const dates: Deadline[] = tasks.filter((t) => t.status !== "Done").flatMap((t) => {
@@ -42,7 +44,7 @@ export function isEmptyActiveProject(
 ): boolean {
   if (!project || project.status !== "Active" || project.archivedAt || project.deletedAt) return false;
   if (Array.isArray(summaryOrTasks)) {
-    return !summaryOrTasks.some((t) => !t.archivedAt && !t.deletedAt && t.status !== "Done");
+    return !summaryOrTasks.some((t) => isLive(t) && t.status !== "Done");
   }
   const summary = summaryOrTasks as Summary;
   return summary.total - summary.done === 0;

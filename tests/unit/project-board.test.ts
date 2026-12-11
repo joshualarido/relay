@@ -29,6 +29,12 @@ describe("summarize", () => {
     expect(summarize(null, [t("a", { dueAt: "2026-11-30T20:00:00.000Z", timezone: "Asia/Jakarta" })]).next)
       .toEqual({ date: "2026-12-01", kind: "task" });
   });
+  it("ignores archived and deleted tasks in progress and deadlines", () => {
+    const s = summarize(p("p1"), [
+      t("a", { status: "Done" }), t("b", { archivedAt: "2026-11-01T00:00:00Z", dueDate: "2026-11-02" }), t("c", { deletedAt: "2026-11-01T00:00:00Z" }),
+    ]);
+    expect(s).toEqual({ done: 1, total: 1, next: null });
+  });
   it("has no next deadline for a Done project or an empty one", () => {
     expect(summarize(p("p1", { status: "Done", deadline: "2026-12-01" }), [t("a", { dueDate: "2026-11-01" })]).next).toBeNull();
     expect(summarize(null, [])).toEqual({ done: 0, total: 0, next: null });

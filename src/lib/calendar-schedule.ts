@@ -1,5 +1,6 @@
 import { Temporal } from "temporal-polyfill";
 import type { Event, Project, Task } from "./db/schema";
+import { isLive } from "./live-tasks";
 import { dateOnlySchema, instantToLocal, localToInstant } from "./dates";
 
 export const WORKING_HOURS_START = 9;
@@ -76,7 +77,7 @@ export function groupUnscheduledTasks(
   const projectMap = new Map(projects.map((p) => [p.id, p]));
 
   const eligible = tasks.filter((t) => {
-    if (t.deletedAt || t.archivedAt || t.status === "Done") return false;
+    if (!isLive(t) || t.status === "Done") return false;
     const forceInclude = include?.has(t.id) ?? false;
     if (!forceInclude && Boolean(t.executionDate)) return false;
     if (!q) return true;
@@ -118,7 +119,7 @@ export function groupDatelessTasks(
   const projectMap = new Map(projects.map((p) => [p.id, p]));
 
   const eligible = tasks.filter((t) => {
-    if (t.deletedAt || t.status === "Done") return false;
+    if (!isLive(t) || t.status === "Done") return false;
     if (t.dueDate !== null || t.dueAt !== null) return false;
     if (!q) return true;
     const projectName = t.projectId ? (projectMap.get(t.projectId)?.name ?? "") : "No project";
