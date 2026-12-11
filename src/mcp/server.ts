@@ -162,7 +162,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "create_project",
     {
       title: "Create Project",
-      description: "Create a new project (writes to the activity log so Relay UI Undo can revert it).",
+      description: "Create a new project (writes to the activity log so Relay UI Undo can revert it). description is Markdown context for the user and agents (bold, italics, headings, lists, links, inline code; no checkboxes or raw HTML).",
       inputSchema: createProjectInputSchema,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -173,7 +173,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "update_project",
     {
       title: "Update Project",
-      description: "Update a project's name, description, status, deadline, or position.",
+      description: "Update a project's name, description, status, deadline, or position. description is Markdown context for the user and agents (bold, italics, headings, lists, links, inline code; no checkboxes or raw HTML).",
       inputSchema: updateProjectInputSchema,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -208,7 +208,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "create_task",
     {
       title: "Create Task",
-      description: "Create a task with its literal title. Plan it by giving executionDate (+ optional dayOrder); size it with taskType and optional durationMinutes. No executionDate = backlog.",
+      description: "Create a task with its literal title. Plan it by giving executionDate (+ optional dayOrder); size it with taskType and optional durationMinutes. No executionDate = backlog. description is Markdown context for the user and agents (bold, italics, headings, lists, links, inline code; no checkboxes or raw HTML).",
       inputSchema: createTaskInputSchema,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -219,7 +219,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "update_task",
     {
       title: "Update Task",
-      description: "Update a task: title, project, type, durationMinutes, importance, planned day (executionDate; null = backlog), queue position, or repeat rule.",
+      description: "Update a task: title, project, type, durationMinutes, importance, planned day (executionDate; null = backlog), queue position, or repeat rule. description is Markdown context for the user and agents (bold, italics, headings, lists, links, inline code; no checkboxes or raw HTML).",
       inputSchema: updateTaskInputSchema,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -265,7 +265,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "create_event",
     {
       title: "Create Event",
-      description: "Create a calendar event (standalone or linked to a project/task).",
+      description: "Create a calendar event (standalone or linked to a project/task). description is Markdown context for the user and agents (bold, italics, headings, lists, links, inline code; no checkboxes or raw HTML).",
       inputSchema: createEventInputSchema,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -276,7 +276,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "update_event",
     {
       title: "Update Event",
-      description: "Update an event's title, time bounds, timezone, links, description, or location.",
+      description: "Update an event's title, time bounds, timezone, links, description, or location. description is Markdown context for the user and agents (bold, italics, headings, lists, links, inline code; no checkboxes or raw HTML).",
       inputSchema: updateEventInputSchema,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },

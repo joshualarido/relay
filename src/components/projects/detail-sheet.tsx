@@ -14,6 +14,7 @@ import { RecurrencePicker } from "../recurrence-picker";
 import { useWorkspace } from "../workspace-store";
 import { takeSheetOrigin, useBoard } from "./projects-view";
 import { InlineText } from "./inline-text";
+import { DescriptionField } from "../description-field";
 
 function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: readonly T[]; value: T; onChange: (v: T) => void }) {
   return <div className="sheet-field"><span className="sheet-label" id={`seg-${label}`}>{label}</span>
@@ -62,7 +63,7 @@ function TaskDetails({ task }: { task: Task }) {
       <button type="button" className="toggle-button" aria-pressed={Boolean(task.important)} onClick={() => board.patchTask(task, { important: !task.important }, task.important ? "Unmarked important." : "Marked important.")}>
         <Star size={15} aria-hidden="true" />{task.important ? "Important" : "Mark important"}</button></div>
     <div className="sheet-field"><span className="sheet-label">Notes</span>
-      <InlineText className="sheet-notes" value={task.description} label="task notes" multiline placeholder="Add notes"
+      <DescriptionField className="sheet-notes" value={task.description} label="task notes" placeholder="Add notes"
         onSave={(description) => board.patchTask(task, { description }, "Notes saved.")} /></div>
     {task.completedAt && <p className="muted text-sm">Completed <time dateTime={task.completedAt}>{new Date(task.completedAt).toLocaleString("en-GB", { timeZone: board.timezone, dateStyle: "medium", timeStyle: "short" })}</time></p>}
     <div className="sheet-actions">
@@ -113,7 +114,7 @@ function ProjectDetails({ project }: { project: Project }) {
       </div>
     </div>
     <div className="sheet-field"><span className="sheet-label">Description</span>
-      <InlineText className="sheet-notes" value={project.description} label="project description" multiline placeholder="Add a description"
+      <DescriptionField className="sheet-notes" value={project.description} label="project description" placeholder="Add a description"
         onSave={(description) => board.patchProject(project, { description }, "Description saved.")} /></div>
     <div className="sheet-actions">
       <button type="button" className="text-quiet" onClick={() => board.patchProject(project, { archived: !project.archivedAt }, project.archivedAt ? "Project unarchived." : "Project archived.")}>

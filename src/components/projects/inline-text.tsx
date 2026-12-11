@@ -3,11 +3,11 @@
 import { useRef, useState, type ReactNode } from "react";
 
 /**
- * Click-to-edit text. Enter (or blur) saves, Escape cancels. Multiline uses Ctrl/Cmd+Enter to save.
+ * Click-to-edit text. Enter (or blur) saves, Escape cancels.
  * The value is saved literally; only an empty required value is refused.
  */
-export function InlineText({ value, label, onSave, multiline = false, required = false, placeholder, className, display }: {
-  value: string; label: string; onSave: (next: string) => Promise<boolean> | void; multiline?: boolean; required?: boolean;
+export function InlineText({ value, label, onSave, required = false, placeholder, className, display }: {
+  value: string; label: string; onSave: (next: string) => Promise<boolean> | void; required?: boolean;
   placeholder?: string; className?: string; display?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
@@ -24,24 +24,6 @@ export function InlineText({ value, label, onSave, multiline = false, required =
   if (!editing) return <button type="button" className={`inline-text ${className ?? ""}${value ? "" : " is-empty"}`} title={`Edit ${label}`} onClick={start}>
     {display ?? (value || placeholder)}
   </button>;
-  if (multiline) {
-    return (
-      <textarea
-        aria-label={label}
-        value={draft}
-        autoFocus
-        className={`inline-input ${className ?? ""}`}
-        rows={3}
-        maxLength={20000}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => void commit()}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finished.current = true; setEditing(false); }
-          else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void commit(); }
-        }}
-      />
-    );
-  }
   return (
     <form className="inline-text-form" onSubmit={(e) => { e.preventDefault(); void commit(); }}>
       <input

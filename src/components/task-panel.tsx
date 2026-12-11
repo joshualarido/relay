@@ -15,6 +15,7 @@ const taskTypeOptions: Array<{ value: Task["taskType"]; label: string }> = [
 ];
 import { notifyMutation } from "./mutation-notice";
 import { InlineText } from "./projects/inline-text";
+import { DescriptionField } from "./description-field";
 import { DEFAULT_TASK_TYPE_MINUTES } from "@/lib/capacity";
 import { DurationField } from "./duration-field";
 import { RecurrencePicker } from "./recurrence-picker";
@@ -363,11 +364,10 @@ export function TaskPanel({ task, projects }: { task: Task | null; projects: Pro
 
               <div className="detail-notes-section">
                 <span className="sheet-label">Notes</span>
-                <InlineText
+                <DescriptionField
                   className="sheet-notes"
                   value={current.description}
                   label="task notes"
-                  multiline
                   placeholder="Add notes…"
                   onSave={(description) => patch({ description }, "Notes saved.")}
                 />
