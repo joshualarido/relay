@@ -135,12 +135,12 @@ describe("Phase 1.2 manual classification and cascading completion", () => {
   });
 
   it("completion preserves linked/independent events and pre-v3 outside prerequisites", () => {
-    const p = project(), outsideProject = project(), child = task(p.id, { status: "Doing" }), prerequisite = task(outsideProject.id);
+    const p = project(), outsideProject = project(), child = task(p.id), prerequisite = task(outsideProject.id);
     addDependency(w.db, w.alice.id, { taskId: child.id, prerequisiteId: prerequisite.id, mutationId: crypto.randomUUID() });
     const event = (taskId: string | null) => createEvent(w.db, w.alice.id, { title: "Keep event", taskId, start: "2027-04-01", end: "2027-04-02", allDay: true, timezone: "UTC", mutationId: crypto.randomUUID() });
     const linked = event(child.id), independent = event(null);
     const preview = projects.previewProjectCompletion(w.db, w.alice.id, p.id);
-    expect(preview.tasks).toEqual([{ id: child.id, revision: child.revision, title: child.title, status: "Doing" }]);
+    expect(preview.tasks).toEqual([{ id: child.id, revision: child.revision, title: child.title, status: "To do" }]);
     complete(p.id, preview);
     expect(getTask(w.db, w.alice.id, child.id).status).toBe("Done");
     expect(getTask(w.db, w.alice.id, prerequisite.id)).toEqual(prerequisite);
