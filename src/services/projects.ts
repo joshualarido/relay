@@ -118,17 +118,21 @@ export function getProject(db: Pick<AppDatabase, "select">, ownerId: string, id:
   return result;
 }
 
+/** A project's live tasks: not deleted and not archived. Archived tasks never count toward progress or completion. */
+const liveProjectTasks = (ownerId: string, id: string) =>
+  and(eq(task.ownerId, ownerId), eq(task.projectId, id), isNull(task.deletedAt), isNull(task.archivedAt));
+
 export function getProjectProgress(db: Pick<AppDatabase, "select">, ownerId: string, id: string): ProjectProgress {
   const p = getProject(db, ownerId, id);
   const rows = p.archivedAt ? [] : db.select({ status: task.status }).from(task)
-    .where(and(eq(task.ownerId, ownerId), eq(task.projectId, id), isNull(task.deletedAt))).all();
+    .where(liveProjectTasks(ownerId, id)).all();
   const done = rows.filter((t) => t.status === "Done").length;
   return { total: rows.length, done, percent: rows.length ? Math.round(done / rows.length * 100) : 0 };
 }
 
 export function previewProjectCompletion(db: Pick<AppDatabase, "select">, ownerId: string, id: string): CompletionPreview {
   const p = getProject(db, ownerId, id);
-  const children = db.select().from(task).where(and(eq(task.ownerId, ownerId), eq(task.projectId, id), isNull(task.deletedAt))).all();
+  const children = db.select().from(task).where(liveProjectTasks(ownerId, id)).all();
   return {
     projectId: id,
     revision: p.revision,

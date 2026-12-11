@@ -1,5 +1,6 @@
 import { fuzzyScore } from "./capture-parser";
 import { projectHref, taskHref } from "./links";
+import { liveTasks } from "./live-tasks";
 
 export type PaletteCommand =
   | {
@@ -61,6 +62,8 @@ export type PaletteTaskInput = {
   description?: string;
   projectId: string | null;
   status: string;
+  archivedAt?: string | null;
+  deletedAt?: string | null;
   dueDate?: string | null;
   important?: boolean | null;
   updatedAt?: string;
@@ -70,9 +73,10 @@ export type PaletteTaskInput = {
 export function searchPalette(
   query: string,
   projects: PaletteProjectInput[],
-  tasks: PaletteTaskInput[],
+  allTasks: PaletteTaskInput[],
   limit = 16,
 ): PaletteCommand[] {
+  const tasks = liveTasks(allTasks);
   const q = query.trim();
   const projectMap = new Map(projects.map((p) => [p.id, p.name]));
 

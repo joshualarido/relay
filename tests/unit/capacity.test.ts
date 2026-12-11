@@ -115,6 +115,24 @@ describe("capacity math", () => {
     expect(cap.overbookedMinutes).toBe(0);
   });
 
+  it("ignores archived and deleted tasks in planned load", () => {
+    const window = resolveDayWorkingWindow("2026-11-23", DEFAULT_WORKING_HOURS);
+    const cap = computeDayCapacity({
+      date: "2026-11-23",
+      timezone: "Asia/Jakarta",
+      window,
+      events: [],
+      tasks: [
+        makeTask({ taskType: "Medium" }),
+        makeTask({ taskType: "Deep", archivedAt: "2026-11-22T00:00:00.000Z" }),
+        makeTask({ taskType: "Deep", deletedAt: "2026-11-22T00:00:00.000Z" }),
+      ],
+      taskTypeMinutes: DEFAULT_TASK_TYPE_MINUTES,
+    });
+    expect(cap.plannedMinutes).toBe(45);
+    expect(cap.remainingMinutes).toBe(45);
+  });
+
   it("supports per-date overrides and custom taskType weights", () => {
     const window = resolveDayWorkingWindow("2026-11-22", DEFAULT_WORKING_HOURS, {
       enabled: true,

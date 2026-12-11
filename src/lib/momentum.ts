@@ -1,5 +1,6 @@
 import { Temporal } from "temporal-polyfill";
 import type { Event, Project, Task } from "./db/schema";
+import { isLive } from "./live-tasks";
 import { dateInTimezone } from "./dates";
 import {
   DEFAULT_WORKING_HOURS,
@@ -101,6 +102,14 @@ export function momentumStatus(score: number): MomentumStatus {
 const shortDayFmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
 const shortDateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
+/**
+ * Momentum only ever adds: archiving never lowers it. A completed task keeps counting even after it is
+ * archived; an archived task that was never done counts for nothing (not scheduled, not missed, not idle).
+ */
+function countsForMomentum(t: Pick<Task, "deletedAt" | "archivedAt" | "status">) {
+  return !t.deletedAt && (!t.archivedAt || t.status === "Done");
+}
+
 export function computeMomentum(
   tasks: readonly Task[],
   projects: readonly Project[],
@@ -124,7 +133,7 @@ export function computeMomentum(
   let scheduledCompletedInWindow = 0;
 
   for (const t of tasks) {
-    if (t.deletedAt) continue;
+    if (!countsForMomentum(t)) continue;
 
     if (t.status === "Done" && t.completedAt) {
       const doneDay = dateInTimezone(t.completedAt, timezone);
@@ -191,7 +200,7 @@ export function computeMomentum(
   const activeProjects: ActiveProjectMomentum[] = projects
     .filter((p) => !p.deletedAt && !p.archivedAt && p.status === "Active")
     .map((p) => {
-      const pTasks = tasks.filter((t) => !t.deletedAt && !t.archivedAt && t.projectId === p.id);
+      const pTasks = tasks.filter((t) => isLive(t) && t.projectId === p.id);
       const done = pTasks.filter((t) => t.status === "Done").length;
       const completedInWindow = pTasks.filter((t) => {
         if (t.status !== "Done" || !t.completedAt) return false;
@@ -231,7 +240,7 @@ function momentumDays(
   // Days before the first task existed are not idle; the workspace simply wasn't in use yet.
   let firstDay: string | null = null;
   for (const t of tasks) {
-    if (t.deletedAt) continue;
+    if (!countsForMomentum(t)) continue;
     for (const day of [dateInTimezone(t.createdAt, timezone), t.executionDate, t.completedAt && dateInTimezone(t.completedAt, timezone)]) {
       if (day && (!firstDay || day < firstDay)) firstDay = day;
     }
