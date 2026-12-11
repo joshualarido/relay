@@ -10,13 +10,13 @@ async function seed(request: APIRequestContext, baseURL: string) {
   const today = Temporal.Now.plainDateISO(timezone);
   const post = async (path: string, data: Record<string, unknown>) =>
     (await (await request.post(path, { headers, data: { ...data, mutationId: crypto.randomUUID() } })).json()) as { id: string; title: string };
-  const dueToday = await post("/api/projects", { name: `Due today ${stamp}`, status: "Active", deadline: today.toString() });
+  const later = await post("/api/projects", { name: `Later ${stamp}`, status: "Active", deadline: today.add({ days: 10 }).toString() });
   const dueSoon = await post("/api/projects", { name: `Due soon ${stamp}`, status: "Active", deadline: today.add({ days: 2 }).toString() });
   return {
     today: today.toString(),
     tomorrow: today.add({ days: 1 }).toString(),
     inTwo: today.add({ days: 2 }).toString(),
-    backlog: await post("/api/tasks", { title: `Backlog ${stamp}`, projectId: dueToday.id }),
+    backlog: await post("/api/tasks", { title: `Backlog ${stamp}`, projectId: later.id }),
     risk: await post("/api/tasks", { title: `Risk ${stamp}`, projectId: dueSoon.id }),
     overdue: await post("/api/tasks", { title: `Overdue ${stamp}`, executionDate: today.subtract({ days: 2 }).toString() }),
     dueSoon,
@@ -41,6 +41,9 @@ test("desktop popover schedules unscheduled, overdue and deadline-risk tasks", a
   await expect(section(page, "Deadline risk").locator(`[data-alert-project="${s.dueSoon.id}"]`)).toContainText("Due in 2 days");
   await expect.poll(() => panel.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   await page.screenshot({ path: `${out}/desktop-popover.png` });
+  // Sections in priority order, and each task listed once.
+  await expect(panel.locator(".alerts-section > h3")).toHaveText([/^Overdue/, /^Deadline risk/, /^Unscheduled/]);
+  for (const id of [s.backlog.id, s.risk.id, s.overdue.id]) await expect(panel.locator(`[data-alert-task="${id}"]`)).toHaveCount(1);
 
   await taskRow(page, "Unscheduled", s.backlog.id).getByRole("button", { name: "Today" }).click();
   await expect.poll(() => executionDate(request, s.backlog.id)).toBe(s.today);

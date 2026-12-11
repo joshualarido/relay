@@ -56,9 +56,9 @@ function AlertsPanel({ alerts, today, tomorrow, onNavigate }: { alerts: Alerts; 
   const { unscheduled, overdue, deadlineRisk, stalled } = alerts;
   if (!unscheduled.total && !overdue.length && !deadlineRisk.length && !stalled.length) return <p className="alerts-clear">All clear</p>;
   return <div className="alerts-body">
-    {unscheduled.total > 0 && <Section title="Unscheduled" count={unscheduled.total}><ul className="alerts-list">{unscheduled.tasks.map(row)}</ul></Section>}
     {overdue.length > 0 && <Section title="Overdue" count={overdue.length}><ul className="alerts-list">{overdue.map(row)}</ul></Section>}
     {deadlineRisk.length > 0 && <Section title="Deadline risk" count={deadlineRisk.length}><ul className="alerts-list">{deadlineRisk.map(group)}</ul></Section>}
+    {unscheduled.total > 0 && <Section title="Unscheduled" count={unscheduled.total}><ul className="alerts-list">{unscheduled.tasks.map(row)}</ul></Section>}
     {stalled.length > 0 && <Section title="Stalled projects" count={stalled.length}><ul className="alerts-list">{stalled.map(group)}</ul></Section>}
   </div>;
 }
