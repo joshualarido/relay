@@ -9,6 +9,7 @@ import { computeDayCapacity, isDayBlocked, resolveDayWorkingWindow, taskMinutes,
 import { planDayFocus, summarySentence, todayTimeline, type TodayTimeline } from "../lib/today";
 import type { DayFocus } from "../lib/grouping";
 import { AppError } from "../lib/errors";
+import { projectContextMap, type ProjectContextEntry } from "../lib/projectContext";
 import { getProjectProgress, listProjects, projectStatuses, type ProjectProgress } from "./projects";
 import { listTasks, taskStatuses } from "./tasks";
 import { listEvents } from "./events";
@@ -21,7 +22,10 @@ export const getTodaySchema = z.object({
 export type TodayContext = TodayTimeline & {
   timezone: string;
   summarySentence: string;
-  activeProjects: Array<Project & { progress: ProjectProgress }>;
+  /** Active projects with progress; each project's Context is in `projects`, not repeated here. */
+  activeProjects: Array<Omit<Project, "description"> & { progress: ProjectProgress }>;
+  /** Context per project referenced by activeProjects, tasks, overdue or focusProjects, keyed by project id. */
+  projects: Record<string, ProjectContextEntry>;
 } & Omit<DayFocus, "focusCount">;
 
 export function getTodayContext(
@@ -33,15 +37,27 @@ export function getTodayContext(
   const timezone = data.timezone ?? getPreferences(db, ownerId).timezone;
   const now = data.now ? new Date(data.now).toISOString() : new Date().toISOString();
   const timeline = todayTimeline(db, ownerId, timezone, now);
-  const activeProjects = listProjects(db, ownerId)
+  const allProjects = listProjects(db, ownerId);
+  const activeProjects = allProjects
     .filter((p) => p.status === "Active")
-    .map((p) => ({ ...p, progress: getProjectProgress(db, ownerId, p.id) }));
+    .map((p) => {
+      const rest: Omit<Project, "description"> & { description?: string } = { ...p };
+      delete rest.description;
+      return { ...rest, progress: getProjectProgress(db, ownerId, p.id) };
+    });
+  const projects = projectContextMap(allProjects, [
+    ...activeProjects.map((p) => p.id),
+    ...timeline.tasks.map((t) => t.projectId),
+    ...timeline.overdue.map((t) => t.projectId),
+    ...timeline.focus.focusProjects.map((p) => p.id),
+  ]);
 
   return {
     ...timeline,
     timezone,
     summarySentence: summarySentence(timeline.summary, timeline.dayState),
     activeProjects,
+    projects,
     projectsTouched: timeline.focus.projectsTouched,
     projectSwitches: timeline.focus.projectSwitches,
     focusProjects: timeline.focus.focusProjects,
@@ -659,7 +675,11 @@ export type DayPlan = DayCapacity & Omit<DayFocus, "focusCount"> & {
 };
 
 /** Per-day working window, usable time, planned load and ordered queue for a date range (max 31 days). */
-export function getDayPlans(db: Pick<AppDatabase, "select">, ownerId: string, input: unknown = {}): { timezone: string; days: DayPlan[] } {
+export function getDayPlans(
+  db: Pick<AppDatabase, "select">,
+  ownerId: string,
+  input: unknown = {},
+): { timezone: string; days: DayPlan[]; projects: Record<string, ProjectContextEntry> } {
   const data = getDayPlansSchema.parse(input);
   const prefs = getPreferences(db, ownerId);
   const timezone = data.timezone ?? prefs.timezone;
@@ -720,5 +740,10 @@ export function getDayPlans(db: Pick<AppDatabase, "select">, ownerId: string, in
       loadPercent: capacity.usableMinutes > 0 ? Math.round((capacity.plannedMinutes / capacity.usableMinutes) * 100) : null,
     });
   }
-  return { timezone, days };
+  const projectContexts = projectContextMap(projects, days.flatMap((day) => [
+    ...day.queue.map((t) => t.projectId),
+    ...day.focusProjects.map((p) => p.id),
+    ...day.fixed.filter((f) => f.kind === "project-deadline").map((f) => f.id),
+  ]));
+  return { timezone, days, projects: projectContexts };
 }

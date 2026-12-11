@@ -48,7 +48,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "get_today",
     {
       title: "Get Today",
-      description: "Today in Relay's model: capacity (working window, usable vs planned minutes), the ordered task queue (tasks have no clock times), summary.nextTask (first open task = Next up), summary.next (next timed event/deadline), fixed schedule (events + project deadlines), overdue tasks, active projects, and projectsTouched / projectSwitches / focusProjects for today.",
+      description: "Today in Relay's model: capacity (working window, usable vs planned minutes), the ordered task queue (tasks have no clock times), summary.nextTask (first open task = Next up), summary.next (next timed event/deadline), fixed schedule (events + project deadlines), overdue tasks, active projects, and projectsTouched / projectSwitches / focusProjects for today. Each project's Context (its Markdown description, as a ~600-character excerpt) is in `projects[projectId].context`, given once per project rather than per task; plan with it. When `contextEmpty` is true, ask the user for the project's goal, client, links and decisions, then save them with update_project's description.",
       inputSchema: getTodayInputSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -59,7 +59,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "list_projects",
     {
       title: "List Projects",
-      description: "List projects with optional status, archive, and task-progress filters.",
+      description: "List projects with optional status, archive, and task-progress filters. Each project has its full description plus `context` (a ~600-character excerpt of that description, which is the project's Context: goal, client, links, decisions) and `contextEmpty`. When `contextEmpty` is true, ask the user about the project and fill its description with update_project.",
       inputSchema: listProjectsInputSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -70,7 +70,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "list_tasks",
     {
       title: "List Tasks",
-      description: "List tasks by project, status, type, importance, planned day (executionDate / plannedFrom / plannedTo) or backlog (unplannedOnly). Each task carries executionDate, dayOrder, taskType and durationMinutes.",
+      description: "List tasks by project, status, type, importance, planned day (executionDate / plannedFrom / plannedTo) or backlog (unplannedOnly). Each task carries executionDate, dayOrder, taskType and durationMinutes. Returns { tasks, projects }. Each project's Context (its Markdown description, as a ~600-character excerpt) is in `projects[projectId].context`, given once per project rather than per task; plan with it. When `contextEmpty` is true, ask the user for the project's goal, client, links and decisions, then save them with update_project's description.",
       inputSchema: listTasksInputSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -125,7 +125,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "get_day_plans",
     {
       title: "Get Day Plans",
-      description: "For each day in a range (default: 7 days from today): working window, usable minutes (window minus timed events), planned minutes, loadPercent, overbooked minutes, the ordered task queue, fixed items (events, project deadlines), projectsTouched, projectSwitches (project changes in queue order) and focusProjects (1 on a short or event-heavy day, else 2). The main tool for planning days and weeks.",
+      description: "For each day in a range (default: 7 days from today): working window, usable minutes (window minus timed events), planned minutes, loadPercent, overbooked minutes, the ordered task queue, fixed items (events, project deadlines), projectsTouched, projectSwitches (project changes in queue order) and focusProjects (1 on a short or event-heavy day, else 2). The main tool for planning days and weeks. Each project's Context (its Markdown description, as a ~600-character excerpt) is in `projects[projectId].context`, given once per project rather than per task; plan with it. When `contextEmpty` is true, ask the user for the project's goal, client, links and decisions, then save them with update_project's description.",
       inputSchema: getDayPlansInputSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

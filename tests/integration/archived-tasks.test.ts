@@ -48,10 +48,10 @@ describe("archived tasks never count outside the Archives view", () => {
     const projects = mcp.list_projects({ includeProgress: true }) as Array<{ id: string; progress?: { total: number } }>;
     expect(projects.find((x) => x.id === p.id)?.progress?.total).toBe(1);
 
-    const tasks = mcp.list_tasks({}).map((t) => t.id);
+    const tasks = mcp.list_tasks({}).tasks.map((t) => t.id);
     expect(tasks).toContain(live.id);
     expect(tasks).not.toContain(gone.id);
-    expect(mcp.list_tasks({ includeArchived: true }).map((t) => t.id)).toContain(gone.id);
+    expect(mcp.list_tasks({ includeArchived: true }).tasks.map((t) => t.id)).toContain(gone.id);
 
     const plans = mcp.get_day_plans({ startDate: "2026-12-11", endDate: "2026-12-11", timezone });
     expect(JSON.stringify(plans)).not.toContain(gone.id);
