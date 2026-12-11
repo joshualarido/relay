@@ -11,6 +11,7 @@ import { dateOnlySchema, instantToLocal, localToInstant } from "@/lib/dates";
 import { eventAnchorDate, formatRecurrenceSummary, occurrenceRangeForDate } from "@/lib/recurrence";
 import { notifyMutation } from "./mutation-notice";
 import { InlineText } from "./projects/inline-text";
+import { DescriptionField } from "./description-field";
 import { RecurrencePicker } from "./recurrence-picker";
 import { useConfirmation, useRecurrenceScopeDialog } from "./confirm-dialog";
 import { useWorkspace } from "./workspace-store";
@@ -475,11 +476,10 @@ export function EventPanel({
 
               <div className="detail-notes-section">
                 <span className="sheet-label">Notes</span>
-                <InlineText
+                <DescriptionField
                   className="sheet-notes"
                   value={current.description}
                   label="event notes"
-                  multiline
                   placeholder="Add notes…"
                   onSave={(description) => patch({ description }, "Notes saved.")}
                 />

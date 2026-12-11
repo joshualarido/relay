@@ -15,6 +15,7 @@ import { dateInTimezone } from "@/lib/dates";
 import { useBoard, type BoardApi } from "./projects-view";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./item-menu";
 import { InlineText } from "./inline-text";
+import { DescriptionField } from "../description-field";
 import { projectMenu, shortDate } from "./project-list";
 import { SwipeableTaskRow } from "../swipeable-task-row";
 
@@ -252,7 +253,7 @@ export function TaskBoard({ dragging, reduce }: { dragging: string | null; reduc
         {project && <MoreMenu label={`Actions for ${project.name}`} entries={projectMenu(board, project)} />}
       </div>
       {project && <>
-        <InlineText className="board-description" value={project.description} label="project description" multiline placeholder="Add a description"
+        <DescriptionField className="board-description" value={project.description} label="project description" placeholder="Add a description"
           onSave={(description) => board.patchProject(project, { description }, "Description saved.")} />
         <div className="board-meta-row">
           <DeadlineField key={project.id} project={project} />
