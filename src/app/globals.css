@@ -1210,6 +1210,13 @@ a.glance-next:hover, a.glance-next:focus-visible { border-color: var(--primary);
   background: var(--card); border: 1px solid var(--primary); border-radius: 10px;
   box-shadow: var(--shadow-float); padding: 6px 12px; cursor: grabbing;
 }
+/* Project groups in the Today queue: a slim header over a run of same-project tasks. */
+.queue-group-header { border-bottom: 1px solid var(--border); }
+.queue-group-header.is-dragging { opacity: 0.35; }
+.queue-row.queue-group-row { display: flex; align-items: center; gap: 8px; padding: 6px 0 4px; }
+.queue-group-name { font-size: .78125rem; font-weight: 500; color: var(--foreground); }
+.today-row-wrap.is-grouped .today-row { padding-left: 12px; }
+.queue-focus { margin: 2px 0 8px; }
 .queue-overlay-grip { color: var(--muted-foreground); flex-shrink: 0; }
 .today-queue-done {
   margin-top: 12px;

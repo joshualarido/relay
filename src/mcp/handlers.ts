@@ -2,6 +2,7 @@ import { z } from "zod";
 import { mutationIdSchema } from "../lib/activity";
 import { dateOnlySchema } from "../lib/dates";
 import { AppError } from "../lib/errors";
+import { orderGroupedByProject, toPlanProject, toPlanTask } from "../lib/grouping";
 import { clearWorkingHoursOverride, getPreferences, setWorkingHoursOverride, timezoneSchema } from "../lib/preferences";
 import {
   archiveProject,
@@ -21,6 +22,7 @@ import {
   getDayPlans,
   getProject,
   getTask,
+  listProjects,
   listTasks,
   reorderDayTasks,
   getTodayContext,
@@ -279,7 +281,8 @@ export const getDayPlansInputSchema = z.object({
 
 export const reorderDayInputSchema = z.object({
   date: dateOnlySchema.describe("The day whose queue to reorder (YYYY-MM-DD)."),
-  orderedIds: z.array(z.string().min(1)).min(1).max(500).describe("Every open task planned that day, in the new order (first = do first)."),
+  orderedIds: z.array(z.string().min(1)).min(1).max(500).optional().describe("Every open task planned that day, in the new order (first = do first). Required unless groupByProject is true."),
+  groupByProject: z.boolean().optional().describe("When no orderedIds are given: order the day by project blocks (focus projects first), then ★, then due date, then shortest first."),
   mutationId: mutationIdSchema.optional(),
 }).strict();
 
@@ -367,9 +370,23 @@ export function createMcpHandlers(ctx: McpContext) {
 
     // Write: Planning
     reorder_day(rawInput: unknown) {
-      const { date, orderedIds, mutationId } = reorderDayInputSchema.parse(rawInput);
+      const { date, orderedIds: givenIds, groupByProject, mutationId } = reorderDayInputSchema.parse(rawInput);
       const uid = ownerId();
-      const revisions = new Map(listTasks(ctx.db, uid).map((t) => [t.id, t.revision]));
+      const tasks = listTasks(ctx.db, uid);
+      const revisions = new Map(tasks.map((t) => [t.id, t.revision]));
+      let orderedIds = givenIds;
+      if (!orderedIds) {
+        if (!groupByProject) throw new AppError(400, "Pass orderedIds, or groupByProject: true.");
+        const { timezone, taskTypeMinutes } = getPreferences(ctx.db, uid);
+        const plan = getDayPlans(ctx.db, uid, { startDate: date, endDate: date, timezone }).days[0]!;
+        const open = tasks
+          .filter((t) => t.executionDate === date && t.status !== "Done")
+          .sort((a, b) => a.dayOrder - b.dayOrder || a.createdAt.localeCompare(b.createdAt))
+          .map((t) => toPlanTask(t, taskTypeMinutes, timezone));
+        const projects = listProjects(ctx.db, uid).map((p) => toPlanProject(p, timezone));
+        orderedIds = orderGroupedByProject(open, projects, plan.focusProjects.map((p) => p.id)).map((t) => t.id);
+        if (orderedIds.length === 0) return [];
+      }
       return reorderDayTasks(ctx.db, uid, {
         executionDate: date,
         orderedIds,

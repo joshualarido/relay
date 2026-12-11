@@ -67,6 +67,7 @@ export default async function TodayPage({ searchParams }: {
             projectNames={projectNames}
             taskTypeMinutes={day.taskTypeMinutes}
             timezone={timezone}
+            focus={day.focus}
           />
         ) : null}
         </TodaySwap>

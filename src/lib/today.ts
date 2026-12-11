@@ -10,6 +10,7 @@ import {
   type TaskTypeMinutes,
 } from "./capacity";
 import { dateInTimezone } from "./dates";
+import { dayFocus, toPlanProject, toPlanTask, type DayFocus } from "./grouping";
 import { listEvents } from "./events";
 import { getPreferences, listWorkingHoursOverrides } from "./preferences";
 import { listProjects } from "./projects";
@@ -79,6 +80,8 @@ export type TodayTimeline = {
   overdue: Task[];
   summary: TodaySummary;
   dayState: DayState;
+  /** Project switch counts and the suggested focus projects for today. */
+  focus: DayFocus;
 };
 
 function projectDeadlineDate(project: Project, fallbackTimezone: string): string | null {
@@ -241,11 +244,26 @@ export function todayTimeline(
     overdue,
     summary: { remaining, total, next, nextTask },
     dayState,
+    focus: planDayFocus(todayTasks, allProjects, capacity, prefs.taskTypeMinutes, timezone),
   };
 
   function startMs(item: TodayItem) {
     return item.allDay ? Date.parse(`${item.start}T00:00:00Z`) : Date.parse(item.start);
   }
+}
+
+/** Focus suggestion for one day's planned tasks, counted in planned (dayOrder) order. */
+export function planDayFocus(
+  dayTasks: readonly Task[],
+  projects: readonly Project[],
+  capacity: Pick<DayCapacity, "workingMinutes" | "eventMinutes" | "usableMinutes">,
+  weights: TaskTypeMinutes,
+  timezone: string,
+): DayFocus {
+  const tasks = [...dayTasks]
+    .sort((a, b) => a.dayOrder - b.dayOrder || a.createdAt.localeCompare(b.createdAt))
+    .map((t) => toPlanTask(t, weights, timezone));
+  return dayFocus({ ...capacity, tasks, projects: projects.map((p) => toPlanProject(p, timezone)) });
 }
 
 const plural = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;

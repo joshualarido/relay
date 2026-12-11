@@ -18,7 +18,6 @@ import {
 import { useReducedMotion } from "motion/react";
 import {
   SortableContext,
-  arrayMove,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
@@ -28,6 +27,7 @@ import { Check, GripVertical, Repeat } from "lucide-react";
 import type { Task } from "@/lib/db/schema";
 import { formatMinutes, taskMinutes, type TaskTypeMinutes } from "@/lib/capacity";
 import { formatRecurrenceSummary } from "@/lib/recurrence";
+import { groupQueue, moveQueueBlock, type DayFocus, type QueueGroup } from "@/lib/grouping";
 import { notifyMutation } from "./mutation-notice";
 import { SwipeableTaskRow } from "./swipeable-task-row";
 import { TaskComplete } from "./task-complete";
@@ -56,12 +56,16 @@ function SortableQueueRow({
   minutes,
   timezone,
   isDragActive,
+  grouped = false,
+  dimmed = false,
 }: {
   task: Task;
   projectName?: string;
   minutes: number;
   timezone: string;
   isDragActive: boolean;
+  grouped?: boolean;
+  dimmed?: boolean;
 }) {
   const router = useRouter();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -79,7 +83,7 @@ function SortableQueueRow({
     <li
       ref={setNodeRef}
       style={style}
-      className={`today-row-wrap${isDragging ? " is-dragging" : ""}`}
+      className={`today-row-wrap${grouped ? " is-grouped" : ""}${isDragging || dimmed ? " is-dragging" : ""}`}
       data-task-row={task.id}
     >
       <SwipeableTaskRow
@@ -131,6 +135,56 @@ function SortableQueueRow({
   );
 }
 
+const GROUP_PREFIX = "group:";
+const groupKey = (group: QueueGroup<Task>) => `${GROUP_PREFIX}${group.tasks[0]!.id}`;
+
+/** Slim header over a run of same-project tasks; dragging it moves the whole block. */
+function SortableGroupHeader({
+  id,
+  name,
+  minutes,
+  done,
+  total,
+}: {
+  id: string;
+  name: string;
+  minutes: number;
+  done: number;
+  total: number;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    transition: SORT_TRANSITION,
+  });
+  const { touchListeners, mouseListeners, keyboardListeners } = splitDragListeners(listeners);
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition: withFade(transition) }}
+      className={`queue-group-header${isDragging ? " is-dragging" : ""}`}
+      data-queue-group={id.slice(GROUP_PREFIX.length)}
+    >
+      <div className="queue-row queue-group-row" {...touchListeners}>
+        <button
+          type="button"
+          className="queue-drag-handle"
+          aria-label={`Move ${name} group`}
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...mouseListeners}
+          {...keyboardListeners}
+        >
+          <GripVertical size={14} aria-hidden="true" />
+        </button>
+        <span className="queue-group-name">{name}</span>
+        <span className="today-meta">
+          {formatMinutes(minutes)} · {done}/{total} done
+        </span>
+      </div>
+    </li>
+  );
+}
+
 /** Linear, time-agnostic task queue for Today with drag-to-reorder and completion. */
 export function TodayQueue({
   today,
@@ -138,12 +192,14 @@ export function TodayQueue({
   projectNames,
   taskTypeMinutes,
   timezone,
+  focus,
 }: {
   today: string;
   tasks: Task[];
   projectNames: Record<string, string>;
   taskTypeMinutes: TaskTypeMinutes;
   timezone: string;
+  focus?: DayFocus;
 }) {
   const router = useRouter();
   const doneTasks = tasks.filter((t) => t.status === "Done");
@@ -157,6 +213,36 @@ export function TodayQueue({
   const cleanupSuppressRef = useRef<(() => void) | null>(null);
   const reduce = useReducedMotion();
   const activeTask = activeId ? openTasks.find((t) => t.id === activeId) : undefined;
+  // Runs of 2+ same-project tasks get a header; a project's done count shows on its first run.
+  const headerGroups = new Map<string, QueueGroup<Task>>();
+  const doneShown = new Set<string>();
+  const sortableIds: string[] = [];
+  const rows: Array<
+    | { kind: "header"; key: string; group: QueueGroup<Task>; done: number }
+    | { kind: "task"; task: Task; group?: string }
+  > = [];
+  for (const group of groupQueue(openTasks)) {
+    const projectName = group.projectId ? projectNames[group.projectId] : undefined;
+    if (group.projectId && projectName && group.tasks.length > 1) {
+      const key = groupKey(group);
+      const done = doneShown.has(group.projectId) ? 0 : doneTasks.filter((t) => t.projectId === group.projectId).length;
+      doneShown.add(group.projectId);
+      headerGroups.set(key, group);
+      sortableIds.push(key);
+      rows.push({ kind: "header", key, group, done });
+      for (const task of group.tasks) {
+        sortableIds.push(task.id);
+        rows.push({ kind: "task", task, group: key });
+      }
+    } else {
+      for (const task of group.tasks) {
+        sortableIds.push(task.id);
+        rows.push({ kind: "task", task });
+      }
+    }
+  }
+  const activeGroup = activeId ? headerGroups.get(activeId) : undefined;
+  const showSwitchHint = focus ? focus.projectsTouched > focus.focusCount + 1 : false;
 
   useEffect(() => {
     return () => {
@@ -207,12 +293,15 @@ export function TodayQueue({
     finishDragSession();
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    const oldIndex = openTasks.findIndex((t) => t.id === active.id);
-    const newIndex = openTasks.findIndex((t) => t.id === over.id);
-    if (oldIndex < 0 || newIndex < 0) return;
+    const unit = (key: string) => headerGroups.get(key)?.tasks.map((t) => t.id) ?? [key];
+    const overKey = String(over.id);
+    const order = openTasks.map((t) => t.id);
+    const nextOrder = moveQueueBlock(order, unit(String(active.id)), unit(overKey), headerGroups.has(overKey));
+    if (nextOrder.every((id, i) => id === order[i])) return;
+    const byId = new Map(openTasks.map((t) => [t.id, t]));
 
     const previous = openTasks;
-    const reordered = arrayMove(openTasks, oldIndex, newIndex);
+    const reordered = nextOrder.map((id) => byId.get(id)!);
     setOpenTasks(reordered);
     setError("");
 
@@ -251,6 +340,17 @@ export function TodayQueue({
         )}
       </div>
 
+      {focus && focus.focusProjects.length > 0 && (
+        <p className="today-meta queue-focus" data-queue-focus>
+          Focus: {focus.focusProjects.map((p) => p.name).join(" · ")}
+          {showSwitchHint && (
+            <span data-switch-hint>
+              {" "}· {focus.projectsTouched} projects today; fewer switches finish more
+            </span>
+          )}
+        </p>
+      )}
+
       {error && (
         <p role="alert" className="error-message text-sm">
           {error}
@@ -266,22 +366,49 @@ export function TodayQueue({
           onDragCancel={finishDragSession}
           onDragEnd={onDragEnd}
         >
-          <SortableContext items={openTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+          <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
             <ol className="today-list today-queue">
-              {openTasks.map((task) => (
-                <SortableQueueRow
-                  key={task.id}
-                  task={task}
-                  projectName={task.projectId ? projectNames[task.projectId] : undefined}
-                  minutes={taskMinutes(task, taskTypeMinutes)}
-                  timezone={timezone}
-                  isDragActive={activeId !== null}
-                />
-              ))}
+              {rows.map((row) =>
+                row.kind === "header" ? (
+                  <SortableGroupHeader
+                    key={row.key}
+                    id={row.key}
+                    name={projectNames[row.group.projectId!]!}
+                    minutes={row.group.tasks.reduce((sum, t) => sum + taskMinutes(t, taskTypeMinutes), 0)}
+                    done={row.done}
+                    total={row.done + row.group.tasks.length}
+                  />
+                ) : (
+                  <SortableQueueRow
+                    key={row.task.id}
+                    task={row.task}
+                    projectName={!row.group && row.task.projectId ? projectNames[row.task.projectId] : undefined}
+                    minutes={taskMinutes(row.task, taskTypeMinutes)}
+                    timezone={timezone}
+                    isDragActive={activeId !== null}
+                    grouped={Boolean(row.group)}
+                    dimmed={Boolean(row.group) && row.group === activeId}
+                  />
+                ),
+              )}
             </ol>
           </SortableContext>
           <DragOverlay dropAnimation={reduce ? null : DROP_ANIMATION}>
-            {activeTask ? (
+            {activeGroup ? (
+              <DragMomentum>
+                <div
+                  className={`today-row queue-row is-overlay${touchDrag ? " is-touch-picked" : ""}`}
+                  data-drag-ghost="true"
+                  data-touch-picked={touchDrag ? "true" : undefined}
+                >
+                  <GripVertical size={14} aria-hidden="true" className="queue-overlay-grip" />
+                  <div className="today-row-body">
+                    <span className="queue-group-name">{projectNames[activeGroup.projectId!]}</span>
+                  </div>
+                  <span className="today-meta">{activeGroup.tasks.length} tasks</span>
+                </div>
+              </DragMomentum>
+            ) : activeTask ? (
               <DragMomentum>
                 <div
                   className={`today-row queue-row is-overlay${touchDrag ? " is-touch-picked" : ""}`}
