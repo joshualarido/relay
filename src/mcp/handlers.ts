@@ -3,6 +3,7 @@ import { mutationIdSchema } from "../lib/activity";
 import { dateOnlySchema } from "../lib/dates";
 import { AppError } from "../lib/errors";
 import { orderGroupedByProject, toPlanProject, toPlanTask } from "../lib/grouping";
+import { projectContext, projectContextMap } from "../lib/projectContext";
 import { clearWorkingHoursOverride, getPreferences, setWorkingHoursOverride, timezoneSchema } from "../lib/preferences";
 import {
   archiveProject,
@@ -326,12 +327,16 @@ export function createMcpHandlers(ctx: McpContext) {
 
     list_projects(rawInput: unknown = {}) {
       const input = listProjectsInputSchema.parse(rawInput);
-      return listProjectsWithOptions(ctx.db, ownerId(), input);
+      return listProjectsWithOptions(ctx.db, ownerId(), input).map((p) => ({ ...p, ...projectContext(p.description) }));
     },
 
     list_tasks(rawInput: unknown = {}) {
       const input = listTasksInputSchema.parse(rawInput);
-      return listTasksWithOptions(ctx.db, ownerId(), input);
+      const uid = ownerId();
+      const tasks = listTasksWithOptions(ctx.db, uid, input);
+      // Archived projects can still own listed tasks (includeArchived), so look them up too.
+      const projects = [...listProjects(ctx.db, uid, false), ...listProjects(ctx.db, uid, true)];
+      return { tasks, projects: projectContextMap(projects, tasks.map((t) => t.projectId)) };
     },
 
     list_events(rawInput: unknown = {}) {
@@ -582,7 +587,8 @@ export function createMcpHandlers(ctx: McpContext) {
     },
 
     read_resource_projects() {
-      return listProjectsWithOptions(ctx.db, ownerId(), { includeProgress: true });
+      return listProjectsWithOptions(ctx.db, ownerId(), { includeProgress: true })
+        .map((p) => ({ ...p, ...projectContext(p.description) }));
     },
 
     read_resource_neglected() {

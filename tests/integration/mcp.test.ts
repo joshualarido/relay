@@ -99,7 +99,7 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
         undoOperation(w.db, w.alice.id, deleted.operationId, { mutationId: crypto.randomUUID() });
       }
       expect(aliceHandlers.list_projects({}).some((p) => p.id === created.id)).toBe(true);
-      expect(aliceHandlers.list_tasks({ projectId: created.id }).some((t) => t.id === childTask.id)).toBe(true);
+      expect(aliceHandlers.list_tasks({ projectId: created.id }).tasks.some((t) => t.id === childTask.id)).toBe(true);
 
       // Clean up
       aliceHandlers.delete_project({ id: created.id });
@@ -121,8 +121,8 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
       expect(t.important).toBe(true);
 
       // Filtering
-      expect(aliceHandlers.list_tasks({ projectId: p1.id, important: true, dueBefore: "2026-11-26" }).some((x) => x.id === t.id)).toBe(true);
-      expect(aliceHandlers.list_tasks({ projectId: "none" }).some((x) => x.id === t.id)).toBe(false);
+      expect(aliceHandlers.list_tasks({ projectId: p1.id, important: true, dueBefore: "2026-11-26" }).tasks.some((x) => x.id === t.id)).toBe(true);
+      expect(aliceHandlers.list_tasks({ projectId: "none" }).tasks.some((x) => x.id === t.id)).toBe(false);
 
       // Move to p2
       const moved = aliceHandlers.move_task({ id: t.id, projectId: p2.id, position: 3 });
@@ -132,14 +132,14 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
       // Move to loose ("No project")
       const loose = aliceHandlers.move_task({ id: t.id, projectId: null });
       expect(loose.projectId).toBeNull();
-      expect(aliceHandlers.list_tasks({ projectId: null }).some((x) => x.id === t.id)).toBe(true);
+      expect(aliceHandlers.list_tasks({ projectId: null }).tasks.some((x) => x.id === t.id)).toBe(true);
 
       // Complete and reopen without spawning extra tasks
-      const beforeCount = aliceHandlers.list_tasks({}).length;
+      const beforeCount = aliceHandlers.list_tasks({}).tasks.length;
       const done = aliceHandlers.complete_task({ id: t.id, completed: true });
       expect(done.status).toBe("Done");
       expect(done.completedAt).toBeTruthy();
-      expect(aliceHandlers.list_tasks({}).length).toBe(beforeCount);
+      expect(aliceHandlers.list_tasks({}).tasks.length).toBe(beforeCount);
 
       const reopened = aliceHandlers.complete_task({ id: t.id, completed: false });
       expect(reopened.status).toBe("To do");
@@ -151,7 +151,7 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
 
       const deleted = aliceHandlers.delete_task({ id: t.id });
       expect("operationId" in deleted && deleted.operationId).toBeTruthy();
-      expect(aliceHandlers.list_tasks({}).some((x) => x.id === t.id)).toBe(false);
+      expect(aliceHandlers.list_tasks({}).tasks.some((x) => x.id === t.id)).toBe(false);
 
       // Activity log contains all task mutations
       const entries = w.db.select().from(activity).where(eq(activity.entityId, t.id)).all();
@@ -207,7 +207,7 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
       aliceHandlers.delete_task({ id: deepTask.id });
 
       // Task is no longer unscheduled
-      expect(aliceHandlers.list_tasks({ unscheduledOnly: true }).some((t) => t.id === taskItem.id)).toBe(false);
+      expect(aliceHandlers.list_tasks({ unscheduledOnly: true }).tasks.some((t) => t.id === taskItem.id)).toBe(false);
 
       // Update event
       const updatedEvent = aliceHandlers.update_event({
@@ -493,9 +493,9 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
       expect(replayed).toEqual(batchRes);
 
       // Verify post-batch state
-      expect(aliceHandlers.list_tasks({ projectId: existingProj.id }).find((t) => t.id === existingTask.id)?.dueDate).toBe("2026-11-28");
-      expect(aliceHandlers.list_tasks({ projectId: existingProj.id }).some((t) => t.id === createdTaskId)).toBe(true);
-      expect(aliceHandlers.list_tasks({ projectId: existingProj.id }).some((t) => t.id === toDeleteTask.id)).toBe(false);
+      expect(aliceHandlers.list_tasks({ projectId: existingProj.id }).tasks.find((t) => t.id === existingTask.id)?.dueDate).toBe("2026-11-28");
+      expect(aliceHandlers.list_tasks({ projectId: existingProj.id }).tasks.some((t) => t.id === createdTaskId)).toBe(true);
+      expect(aliceHandlers.list_tasks({ projectId: existingProj.id }).tasks.some((t) => t.id === toDeleteTask.id)).toBe(false);
       expect(aliceHandlers.list_events({ taskId: existingTask.id }).some((e) => e.id === createdEventId)).toBe(true);
 
       // Single undo_last_action reverts ALL 4 operations atomically
@@ -504,11 +504,11 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
       expect(undone.undoneAction).toBe("batch");
 
       // Verify everything reverted cleanly
-      const restoredExisting = aliceHandlers.list_tasks({ projectId: existingProj.id }).find((t) => t.id === existingTask.id);
+      const restoredExisting = aliceHandlers.list_tasks({ projectId: existingProj.id }).tasks.find((t) => t.id === existingTask.id);
       expect(restoredExisting?.dueDate).toBe("2026-11-20");
       expect(restoredExisting?.important).toBeNull();
-      expect(aliceHandlers.list_tasks({ projectId: existingProj.id }).some((t) => t.id === createdTaskId)).toBe(false);
-      expect(aliceHandlers.list_tasks({ projectId: existingProj.id }).some((t) => t.id === toDeleteTask.id)).toBe(true);
+      expect(aliceHandlers.list_tasks({ projectId: existingProj.id }).tasks.some((t) => t.id === createdTaskId)).toBe(false);
+      expect(aliceHandlers.list_tasks({ projectId: existingProj.id }).tasks.some((t) => t.id === toDeleteTask.id)).toBe(true);
       expect(aliceHandlers.list_events({ taskId: existingTask.id }).some((e) => e.id === createdEventId)).toBe(false);
 
       aliceHandlers.delete_project({ id: existingProj.id });
@@ -525,13 +525,13 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
         ],
       });
       expect(res.appliedCount).toBe(3);
-      const tasks = aliceHandlers.list_tasks({}).filter((t) => t.executionDate === "2026-12-02").sort((x, y) => x.dayOrder - y.dayOrder);
+      const tasks = aliceHandlers.list_tasks({}).tasks.filter((t) => t.executionDate === "2026-12-02").sort((x, y) => x.dayOrder - y.dayOrder);
       expect(tasks.map((t) => t.title)).toEqual(["Plan B", "Plan A", "Plan C"]);
       expect(tasks[1]!.durationMinutes).toBe(60);
       expect(tasks[2]!.recurrenceRule).toMatchObject({ frequency: "daily" });
       expect(tasks[2]!.recurrenceSeriesId).toBeTruthy();
       aliceHandlers.undo_last_action({});
-      expect(aliceHandlers.list_tasks({}).some((t) => t.executionDate === "2026-12-02")).toBe(false);
+      expect(aliceHandlers.list_tasks({}).tasks.some((t) => t.executionDate === "2026-12-02")).toBe(false);
     });
 
     it("plans in Relay's model: day plans, queue reorder, working hours, next task, recurring batch completion", () => {
@@ -554,14 +554,14 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
       const today = aliceHandlers.get_today({ now, timezone: "Asia/Jakarta" });
       expect(today.summary.nextTask).toMatchObject({ id: y.id, taskType: "Instant" });
       expect(today.summarySentence).toContain("up next: Q second");
-      expect(aliceHandlers.list_tasks({ executionDate: day }).map((t) => t.id).sort()).toEqual([x.id, y.id, rec.id].sort());
+      expect(aliceHandlers.list_tasks({ executionDate: day }).tasks.map((t) => t.id).sort()).toEqual([x.id, y.id, rec.id].sort());
       expect(aliceHandlers.search({ query: "Q second" }).items[0]).toMatchObject({ executionDate: day, dayOrder: 0, taskType: "Instant" });
 
       // Completing a recurring task inside a batch creates its next occurrence, undone together.
       const res = aliceHandlers.batch_apply({ operations: [{ op: "complete_task", id: rec.id }] });
       expect(res.results[0]!.nextOccurrence).toMatchObject({ title: "Q daily", executionDate: "2026-12-08", status: "To do" });
       aliceHandlers.undo_last_action({});
-      expect(aliceHandlers.list_tasks({ executionDate: "2026-12-08" }).some((t) => t.title === "Q daily")).toBe(false);
+      expect(aliceHandlers.list_tasks({ executionDate: "2026-12-08" }).tasks.some((t) => t.title === "Q daily")).toBe(false);
 
       // A passed planned day is overdue; recurring tasks never are.
       const neglected = aliceHandlers.get_neglected_state({ now: "2026-12-09T08:00:00+07:00", timezone: "Asia/Jakarta" });
@@ -608,8 +608,60 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
       for (const t of [p1, q1, p2, r1, loose]) aliceHandlers.delete_task({ id: t.id });
     });
 
+    it("returns each referenced project's context once, with contextEmpty, from the planning tools", () => {
+      const now = "2026-12-22T08:00:00+07:00";
+      const day = "2026-12-22";
+      const longContext = `**Goal:** relaunch the Acme site. ${"Client wants a calm, fast site with clear pricing. ".repeat(20)}`;
+      const ctxP = aliceHandlers.create_project({ name: "Ctx Full", status: "Active", description: longContext });
+      const bareP = aliceHandlers.create_project({ name: "Ctx Bare", status: "Planned", description: "tbd" });
+      const t1 = aliceHandlers.create_task({ title: "Ctx one", projectId: ctxP.id, executionDate: day, dayOrder: 0 });
+      const t2 = aliceHandlers.create_task({ title: "Ctx two", projectId: ctxP.id, executionDate: day, dayOrder: 1 });
+      const t3 = aliceHandlers.create_task({ title: "Ctx bare", projectId: bareP.id, executionDate: day, dayOrder: 2 });
+
+      const expectFull = (entry: { context: string; contextEmpty: boolean } | undefined) => {
+        expect(entry?.contextEmpty).toBe(false);
+        expect(entry?.context.startsWith("**Goal:** relaunch the Acme site.")).toBe(true);
+        expect(entry?.context.endsWith("…")).toBe(true);
+        expect(entry!.context.length).toBeLessThanOrEqual(600);
+      };
+      const expectBare = (entry: { context: string; contextEmpty: boolean } | undefined) =>
+        expect(entry).toMatchObject({ name: "Ctx Bare", context: "tbd", contextEmpty: true });
+
+      // get_today: one entry per project in `projects`; tasks and activeProjects reference it by id.
+      const today = aliceHandlers.get_today({ now });
+      expectFull(today.projects[ctxP.id]);
+      expectBare(today.projects[bareP.id]);
+      expect(today.focusProjects.map((f) => f.id)).toContain(ctxP.id);
+      const activeCtx = today.activeProjects.find((p) => p.id === ctxP.id);
+      expect(activeCtx).toBeDefined();
+      expect(activeCtx).not.toHaveProperty("description");
+      expect(today.tasks.find((t) => t.id === t1.id)).not.toHaveProperty("context");
+
+      // get_day_plans: one `projects` map for the whole range.
+      const plans = aliceHandlers.get_day_plans({ startDate: day, endDate: day, now });
+      expectFull(plans.projects[ctxP.id]);
+      expectBare(plans.projects[bareP.id]);
+      expect(plans.days[0]!.queue.find((t) => t.id === t2.id)).not.toHaveProperty("context");
+      expect(plans.days[0]!.focusProjects.length).toBeGreaterThan(0);
+
+      // list_tasks: { tasks, projects }, only projects those tasks reference.
+      const listed = aliceHandlers.list_tasks({ executionDate: day });
+      expect(listed.tasks.map((t) => t.id).sort()).toEqual([t1.id, t2.id, t3.id].sort());
+      expect(Object.keys(listed.projects).sort()).toEqual([ctxP.id, bareP.id].sort());
+      expectFull(listed.projects[ctxP.id]);
+      expectBare(listed.projects[bareP.id]);
+      expect(JSON.stringify(listed).split("relaunch the Acme site").length - 1).toBe(1);
+
+      // list_projects: context and contextEmpty inline on each project.
+      const projects = aliceHandlers.list_projects({});
+      expectFull(projects.find((p) => p.id === ctxP.id));
+      expect(projects.find((p) => p.id === bareP.id)).toMatchObject({ context: "tbd", contextEmpty: true });
+
+      for (const t of [t1, t2, t3]) aliceHandlers.delete_task({ id: t.id });
+    });
+
     it("rolls back all earlier steps if a later step in batch_apply fails", () => {
-      const beforeTasks = aliceHandlers.list_tasks({}).length;
+      const beforeTasks = aliceHandlers.list_tasks({}).tasks.length;
       expect(() =>
         aliceHandlers.batch_apply({
           operations: [
@@ -619,8 +671,8 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
         }),
       ).toThrow(/not found/i);
 
-      expect(aliceHandlers.list_tasks({}).length).toBe(beforeTasks);
-      expect(aliceHandlers.list_tasks({}).some((t) => t.title === "Should roll back on failure")).toBe(false);
+      expect(aliceHandlers.list_tasks({}).tasks.length).toBe(beforeTasks);
+      expect(aliceHandlers.list_tasks({}).tasks.some((t) => t.title === "Should roll back on failure")).toBe(false);
     });
 
     it("refuses undo_last_action on an earlier operation if later edits modified the same record", () => {
@@ -636,7 +688,7 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
       // Undoing the newest edit ("Third" -> "Second") succeeds
       const undoLatest = aliceHandlers.undo_last_action({});
       expect(undoLatest.undoneAction).toBe("edit");
-      expect(aliceHandlers.list_tasks({}).find((x) => x.id === t.id)?.title).toBe("Second");
+      expect(aliceHandlers.list_tasks({}).tasks.find((x) => x.id === t.id)?.title).toBe("Second");
 
       aliceHandlers.delete_task({ id: t.id });
     });
