@@ -127,6 +127,13 @@
       "when": 1795703900000,
       "tag": "0017_v3_recurring_events",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797130000000,
+      "tag": "0018_api_tokens",
+      "breakpoints": true
     }
   ]
 }
