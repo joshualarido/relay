@@ -211,3 +211,15 @@ export const activity = sqliteTable("activity", {
   uniqueIndex("activity_owner_mutation_idx").on(t.ownerId, t.mutationId),
   index("activity_owner_idx").on(t.ownerId),
 ]);
+
+export const apiToken = sqliteTable("api_token", {
+  id: text("id").primaryKey(),
+  ownerId: text("owner_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  createdAt: text("created_at").notNull(),
+  lastUsedAt: text("last_used_at"),
+  revokedAt: text("revoked_at"),
+}, (t) => [index("api_token_owner_idx").on(t.ownerId)]);
+
+export type ApiToken = typeof apiToken.$inferSelect;
