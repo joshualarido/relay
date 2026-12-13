@@ -15,6 +15,7 @@ WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1 DATABASE_URL=/app/data/relay.db
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
+COPY --from=build /app/public ./public
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/migrate.mjs ./migrate.mjs
 RUN mkdir -p /app/data && chown node:node /app/data
