@@ -14,6 +14,7 @@ import { dayFocus, toPlanProject, toPlanTask, type DayFocus } from "./grouping";
 import { listEvents } from "./events";
 import { getPreferences, listWorkingHoursOverrides } from "./preferences";
 import { listProjects } from "./projects";
+import { listDueHabits, type DueHabit } from "../services/habits";
 import { expandEventOccurrences } from "./recurrence";
 import { listTasks } from "./tasks";
 
@@ -78,6 +79,8 @@ export type TodayTimeline = {
   dueUnscheduled: Task[];
   /** Non-recurring open tasks with executionDate (or legacy dueDate) before today. */
   overdue: Task[];
+  /** Habits due today, done or not. They never count toward capacity, the summary or focus. */
+  habits: DueHabit[];
   summary: TodaySummary;
   dayState: DayState;
   /** Project switch counts and the suggested focus projects for today. */
@@ -226,10 +229,11 @@ export function todayTimeline(
     todayTasks.filter((t) => t.status !== "Done").length +
     timedEvents.filter((e) => !e.done).length;
 
-  const hasAnything = todayTasks.length > 0 || schedule.length > 0;
+  const habits = listDueHabits(db, ownerId, today);
+  const hasAnything = todayTasks.length > 0 || schedule.length > 0 || habits.length > 0;
   const dayState: DayState = !hasAnything
     ? "empty"
-    : total > 0 && remaining === 0 && deadlineItems.length === 0
+    : total + habits.length > 0 && remaining === 0 && habits.every((h) => h.done) && deadlineItems.length === 0
       ? "clear"
       : "active";
 
@@ -242,6 +246,7 @@ export function todayTimeline(
     items: schedule,
     dueUnscheduled: [],
     overdue,
+    habits,
     summary: { remaining, total, next, nextTask },
     dayState,
     focus: planDayFocus(todayTasks, allProjects, capacity, prefs.taskTypeMinutes, timezone),
