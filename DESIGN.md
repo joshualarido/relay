@@ -64,7 +64,7 @@ Sentence case everywhere. No all-caps labels.
 - Pages fill the width beside the sidebar with 40px desktop, 24px tablet and
   16px mobile padding. Prose is capped at about 70ch.
 - The sidebar shares the canvas colour, separated by one hairline. Navigation
-  is Today, Projects and Calendar; the active item gets a subtle fill and the
+  is Today, Projects, Calendar and Habits; the active item gets a subtle fill and the
   accent icon.
 - Boards: columns are unboxed (heading row plus a list); cards sit on the
   canvas.

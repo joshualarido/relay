@@ -2,20 +2,22 @@ import { describe, expect, it } from "vitest";
 import { SCREENS, clearDirectionHint, direction, hintDirection, neighbor, peekDirectionHint, screenIndex } from "@/lib/screens";
 
 describe("screens", () => {
-  it("has a fixed order", () => expect(SCREENS).toEqual(["/", "/projects", "/calendar"]));
+  it("has a fixed order", () => expect(SCREENS).toEqual(["/", "/projects", "/calendar", "/habits"]));
   it("indexes screens, nested paths and unknown paths", () => {
     expect(screenIndex("/")).toBe(0);
     expect(screenIndex("/projects")).toBe(1);
     expect(screenIndex("/projects/abc")).toBe(1);
     expect(screenIndex("/calendar")).toBe(2);
+    expect(screenIndex("/habits")).toBe(3);
     expect(screenIndex("/settings")).toBe(-1);
     expect(screenIndex("/projectsx")).toBe(-1);
   });
   it("finds neighbors, looping at both ends", () => {
     expect(neighbor("/", "right")).toBe("/projects");
     expect(neighbor("/projects/abc", "left")).toBe("/");
-    expect(neighbor("/", "left")).toBe("/calendar");
-    expect(neighbor("/calendar", "right")).toBe("/");
+    expect(neighbor("/", "left")).toBe("/habits");
+    expect(neighbor("/calendar", "right")).toBe("/habits");
+    expect(neighbor("/habits", "right")).toBe("/");
     expect(neighbor("/settings", "right")).toBeNull();
   });
   it("derives slide direction", () => {

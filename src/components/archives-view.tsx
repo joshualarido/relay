@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArchiveRestore, Clock, Folder, SquareCheck, Trash2 } from "lucide-react";
-import type { Event, Project, Task } from "@/lib/db/schema";
+import { ArchiveRestore, Clock, Folder, Repeat, SquareCheck, Trash2 } from "lucide-react";
+import type { Event, Habit, Project, Task } from "@/lib/db/schema";
 import type { DeletionPreview } from "@/lib/lifecycle";
 import { Button } from "./ui/button";
 import { notifyMutation } from "./mutation-notice";
@@ -14,11 +14,13 @@ export function ArchivesView({
   initialTasks,
   initialProjects,
   initialEvents,
+  initialHabits,
   projectNames,
 }: {
   initialTasks: Task[];
   initialProjects: Project[];
   initialEvents: Event[];
+  initialHabits: Habit[];
   projectNames: Record<string, string>;
 }) {
   const router = useRouter();
@@ -27,6 +29,7 @@ export function ArchivesView({
   const [tasks, setTasks] = useState(initialTasks);
   const [projects, setProjects] = useState(initialProjects);
   const [events, setEvents] = useState(initialEvents);
+  const [habits, setHabits] = useState(initialHabits);
   const [error, setError] = useState("");
 
   async function restoreTask(t: Task) {
@@ -104,7 +107,27 @@ export function ArchivesView({
     }
   }
 
-  async function deleteItem(entityType: "task" | "project" | "event", id: string, name: string) {
+  async function restoreHabit(h: Habit) {
+    setError("");
+    const prev = habits;
+    setHabits((all) => all.filter((x) => x.id !== h.id));
+    try {
+      const response = await fetch(`/api/habits/${h.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expectedRevision: h.revision, archived: false, mutationId: crypto.randomUUID() }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not restore habit.");
+      notifyMutation(response, () => router.refresh(), { message: "Habit restored." });
+      router.refresh();
+    } catch (failure) {
+      setHabits(prev);
+      setError(failure instanceof Error ? failure.message : "Could not restore habit.");
+    }
+  }
+
+  async function deleteItem(entityType: "task" | "project" | "event" | "habit", id: string, name: string) {
     setError("");
     let preview: DeletionPreview;
     try {
@@ -116,7 +139,7 @@ export function ArchivesView({
       return;
     }
     const ok = await confirm({
-      title: entityType === "task" ? "Delete task?" : entityType === "event" ? "Delete event?" : "Delete project?",
+      title: `Delete ${entityType}?`,
       action: "Delete",
       description: `"${name}" will be deleted. You can undo this from the toast.`,
     });
@@ -124,7 +147,9 @@ export function ArchivesView({
     const prevTasks = tasks;
     const prevProjects = projects;
     const prevEvents = events;
-    if (entityType === "task") setTasks((all) => all.filter((x) => x.id !== id));
+    const prevHabits = habits;
+    if (entityType === "habit") setHabits((all) => all.filter((x) => x.id !== id));
+    else if (entityType === "task") setTasks((all) => all.filter((x) => x.id !== id));
     else if (entityType === "event") setEvents((all) => all.filter((x) => x.id !== id));
     else setProjects((all) => all.filter((x) => x.id !== id));
     try {
@@ -136,18 +161,19 @@ export function ArchivesView({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not delete.");
       notifyMutation(res, () => router.refresh(), {
-        message: entityType === "task" ? "Task deleted." : entityType === "event" ? "Event deleted." : "Project deleted.",
+        message: `${entityType[0].toUpperCase()}${entityType.slice(1)} deleted.`,
       });
       router.refresh();
     } catch (failure) {
       setTasks(prevTasks);
       setProjects(prevProjects);
       setEvents(prevEvents);
+      setHabits(prevHabits);
       setError(failure instanceof Error ? failure.message : "Could not delete.");
     }
   }
 
-  const empty = tasks.length === 0 && projects.length === 0 && events.length === 0;
+  const empty = tasks.length === 0 && projects.length === 0 && events.length === 0 && habits.length === 0;
 
   return (
     <div className="page today-page">
@@ -250,6 +276,31 @@ export function ArchivesView({
                     aria-label={`Delete ${p.name}`}
                     onClick={() => void deleteItem("project", p.id, p.name)}
                   >
+                    <Trash2 size={15} aria-hidden="true" />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {habits.length > 0 && (
+        <section className="today-section" aria-labelledby="archived-habits-heading">
+          <h2 id="archived-habits-heading">Habits</h2>
+          <ul className="today-list">
+            {habits.map((h) => (
+              <li key={h.id} className="today-row">
+                <div className="archive-row-body">
+                  <Repeat size={15} className="timeline-icon" aria-hidden="true" />
+                  <span className="task-title">{h.name}</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" onClick={() => void restoreHabit(h)}>
+                    <ArchiveRestore size={15} aria-hidden="true" />
+                    Restore
+                  </Button>
+                  <Button variant="ghost" aria-label={`Delete ${h.name}`} onClick={() => void deleteItem("habit", h.id, h.name)}>
                     <Trash2 size={15} aria-hidden="true" />
                   </Button>
                 </div>

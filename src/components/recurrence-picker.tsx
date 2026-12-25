@@ -25,11 +25,14 @@ export function RecurrencePicker({
   onChange,
   disabled = false,
   compact = false,
+  required = false,
 }: {
   value: RecurrenceRule | null;
   onChange: (rule: RecurrenceRule | null) => void;
   disabled?: boolean;
   compact?: boolean;
+  /** Hides "Doesn't repeat", for records that must repeat. */
+  required?: boolean;
 }) {
   function setFrequency(next: RecurrenceFrequency | "none") {
     if (next === "none") {
@@ -62,7 +65,7 @@ export function RecurrencePicker({
         disabled={disabled}
         onChange={(e) => setFrequency(e.target.value as RecurrenceFrequency | "none")}
       >
-        <option value="none">Doesn&apos;t repeat</option>
+        {!required && <option value="none">Doesn&apos;t repeat</option>}
         {FREQUENCIES.map((f) => (
           <option key={f.value} value={f.value}>
             {f.label}

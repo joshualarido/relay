@@ -167,7 +167,7 @@ describe("habits", () => {
       expect(listHabits(target.db, target.alice.id)).toMatchObject([{ name: "Read", schedule: h.schedule, doneDates: ["2026-12-24"] }]);
       expect(() => importWorkspace(target.db, target.alice.id, { ...file, habits: [] })).toThrow(/references/);
       expect(() => importWorkspace(target.db, target.alice.id, { ...file, habits: [{ ...file.habits[0], schedule: [] }] })).toThrow(/not a Relay export/);
-      const { habits: _h, habitLogs: _l, ...older } = file;
+      const older = { ...file, habits: undefined, habitLogs: undefined };
       expect(importWorkspace(target.db, target.alice.id, older)).toMatchObject({ habits: 0 });
       expect(target.db.select().from(habitLog).where(eq(habitLog.ownerId, target.alice.id)).all()).toEqual([]);
     } finally { target.close(); }

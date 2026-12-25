@@ -14,6 +14,7 @@ import {
   House,
   Keyboard,
   Plus,
+  Repeat,
   Search,
   SquareCheck,
 } from "lucide-react";
@@ -231,6 +232,7 @@ export function CommandPalette({
     { label: "Today", title: "Today (1)", icon: House, onClick: () => { close(); router.push("/"); } },
     { label: "Projects", title: "Projects (2)", icon: FolderKanban, onClick: () => { close(); router.push("/projects"); } },
     { label: "Calendar", title: "Calendar (3)", icon: CalendarDays, onClick: () => { close(); router.push("/calendar"); } },
+    { label: "Habits", title: "Habits (4)", icon: Repeat, onClick: () => { close(); router.push("/habits"); } },
     { label: "Archives", title: "Archives", icon: Archive, onClick: () => { close(); router.push("/archives"); } },
   ];
 

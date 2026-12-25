@@ -8,6 +8,7 @@ import { formatMinutes } from "@/lib/capacity";
 import { TodayGlance } from "@/components/today-glance";
 import { TodayTimeline } from "@/components/today-timeline";
 import { TodayQueue } from "@/components/today-queue";
+import { TodayHabits } from "@/components/today-habits";
 import { TodayShortcuts } from "@/components/today-due-list";
 import { TodayProgress } from "@/components/today-progress";
 import { CatchUp } from "@/components/catch-up";
@@ -71,6 +72,7 @@ export default async function TodayPage({ searchParams }: {
           />
         ) : null}
         </TodaySwap>
+        {day.habits.length > 0 && <TodayHabits today={day.today} habits={day.habits} />}
       </div>
       <aside className="today-secondary" aria-label="Progress">
         <TodayProgress tasks={allTasks} projects={projects} timezone={timezone} now={nowIso}

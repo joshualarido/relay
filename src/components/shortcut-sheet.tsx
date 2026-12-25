@@ -18,7 +18,7 @@ const GROUPS: { heading: string; rows: { keys: string[]; label: string }[] }[] =
   {
     heading: "Navigation",
     rows: [
-      { keys: ["1", "2", "3"], label: "Go to Today, Projects, Calendar" },
+      { keys: ["1", "2", "3", "4"], label: "Go to Today, Projects, Calendar, Habits" },
       { keys: ["Ctrl+←", "Ctrl+→"], label: "Previous / next screen (⌘⌥←/→ on Mac)" },
     ],
   },

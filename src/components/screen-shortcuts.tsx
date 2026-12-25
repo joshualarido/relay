@@ -7,7 +7,7 @@ import { SCREENS, hintDirection, isShortcutBlocked, neighbor, screenIndex } from
 const isMac = () => /mac/i.test((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform);
 const scrollKey = (path: string) => `relay-scroll-${path}`;
 
-/** Keyboard screen switching (Ctrl+←/→, macOS ⌘⌥←/→, and 1/2/3), prefetch, and per-screen scroll memory. */
+/** Keyboard screen switching (Ctrl+←/→, macOS ⌘⌥←/→, and 1/2/3/4), prefetch, and per-screen scroll memory. */
 export function ScreenShortcuts() {
   const router = useRouter();
   const pathname = usePathname();
@@ -39,7 +39,7 @@ export function ScreenShortcuts() {
         const ok = mac ? e.metaKey && e.altKey && !e.ctrlKey && !e.shiftKey : e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
         const side = e.key === "ArrowRight" ? "right" : "left";
         if (ok) { to = neighbor(location.pathname, side); if (to && to !== location.pathname) hintDirection(side, to); }
-      } else if (["1", "2", "3"].includes(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      } else if (["1", "2", "3", "4"].includes(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         to = SCREENS[Number(e.key) - 1];
       }
       if (!to || to === location.pathname) return;

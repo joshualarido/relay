@@ -6,6 +6,7 @@ import type { Event, Project, Task } from "@/lib/db/schema";
 import type { DayWorkingWindow, WeeklyWorkingHours } from "@/lib/capacity";
 import { computeMomentum, contributionLevel, contributionRows, type DailyBar, type MomentumWindow } from "@/lib/momentum";
 import { projectHref } from "@/lib/links";
+import { useContributionTip } from "./contribution-tip";
 import { MomentumFlame } from "./momentum-flame";
 
 const WINDOWS: { days: MomentumWindow; label: string }[] = [
@@ -21,26 +22,19 @@ const tipText = (bar: DailyBar) =>
 
 /** GitHub-style grid: one square per day, filling the full width with no blanks, brighter for more completions. */
 function ContributionGrid({ bars, windowDays, summary }: { bars: DailyBar[]; windowDays: number; summary: string }) {
-  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const { tipHandlers, tipElement } = useContributionTip();
   const max = Math.max(0, ...bars.map((b) => b.count));
   const rows = contributionRows(bars.length);
-  const show = (el: HTMLElement) => {
-    const r = el.getBoundingClientRect();
-    // Keep the tooltip (~200px wide, centred on the cell) inside the viewport.
-    setTip({ text: el.dataset.tip ?? "", x: Math.max(104, Math.min(r.left + r.width / 2, window.innerWidth - 104)), y: r.top });
-  };
   return (
     <div className="contribution" data-window={windowDays}>
-      <div className="contribution-grid" role="img" aria-label={summary}
-        onPointerOver={(e) => { const el = (e.target as HTMLElement).closest<HTMLElement>("[data-tip]"); if (el) show(el); }}
-        onPointerLeave={() => setTip(null)}
+      <div className="contribution-grid" role="img" aria-label={summary} {...tipHandlers}
         style={{ gridTemplateRows: `repeat(${rows}, var(--row))`, gridTemplateColumns: `repeat(${Math.ceil(bars.length / rows)}, minmax(0, 1fr))` }}>
         {bars.map((bar) => <span key={bar.date} className="contribution-cell" data-level={contributionLevel(bar.count, max)} data-date={bar.date} data-tip={tipText(bar)} />)}
       </div>
       <div className="contribution-legend" aria-hidden="true">
         <span>Less</span>{[0, 1, 2, 3, 4].map((l) => <span key={l} className="contribution-cell" data-level={l} />)}<span>More</span>
       </div>
-      {tip && <div className="contribution-tip" role="tooltip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
+      {tipElement}
     </div>
   );
 }

@@ -40,6 +40,7 @@ export const NAV_COMMANDS: Extract<PaletteCommand, { kind: "nav" | "action" }>[]
   { id: "nav-today", kind: "nav", title: "Go to Today", href: "/", shortcut: "1", keywords: "today home timeline" },
   { id: "nav-projects", kind: "nav", title: "Go to Projects", href: "/projects", shortcut: "2", keywords: "projects board tasks" },
   { id: "nav-calendar", kind: "nav", title: "Go to Calendar", href: "/calendar", shortcut: "3", keywords: "calendar week month day" },
+  { id: "nav-habits", kind: "nav", title: "Go to Habits", href: "/habits", shortcut: "4", keywords: "habits streak tracker routine" },
   { id: "nav-schedule", kind: "nav", title: "Open Schedule mode", href: "/calendar?schedule=1", shortcut: "S", keywords: "schedule mode calendar time block" },
   { id: "nav-settings", kind: "nav", title: "Go to Settings", href: "/settings", keywords: "settings timezone preferences" },
   { id: "act-capture", kind: "action", action: "capture", title: "Quick capture", shortcut: "N", keywords: "new task event add capture" },
