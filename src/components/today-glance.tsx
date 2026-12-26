@@ -9,6 +9,7 @@ import { formatMinutes, taskMinutes } from "@/lib/capacity";
 import { elapsedShare } from "@/lib/momentum";
 import type { TodayTimeline } from "@/lib/today";
 import { Button } from "./ui/button";
+import { Reveal } from "./presence";
 
 const duration = (minutes: number) => {
   const h = Math.floor(minutes / 60),
@@ -149,7 +150,7 @@ export function TodayGlance({ day, timezone, projectNames = {} }: { day: TodayTi
                     />
                     <span>Working day</span>
                   </label>
-                  {enabled && (
+                  <Reveal show={enabled}>
                     <div className="working-hours-times">
                       <label className="field">
                         <span>Start</span>
@@ -172,7 +173,7 @@ export function TodayGlance({ day, timezone, projectNames = {} }: { day: TodayTi
                         />
                       </label>
                     </div>
-                  )}
+                  </Reveal>
                   {error && (
                     <p role="alert" className="error-message text-sm">
                       {error}

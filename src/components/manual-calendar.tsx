@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Popover } from "radix-ui";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import FullCalendar, {
   type CalendarRef,
   type EventResizeDoneInfo,
@@ -1810,8 +1810,11 @@ export function ManualCalendar({
           eventAfterClass={eventAfterClass}
         />
 
-        {activeHighlight && (
-          <div
+        <AnimatePresence>{activeHighlight && (
+          <motion.div
+            key="highlight"
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.12, ease: "easeIn" }}
             className="schedule-drop-highlight"
             data-schedule-ghost="true"
             style={{
@@ -1823,8 +1826,8 @@ export function ManualCalendar({
             aria-hidden="true"
           >
             {activeHighlight.label && <span>{activeHighlight.label}</span>}
-          </div>
-        )}
+          </motion.div>
+        )}</AnimatePresence>
       </div>
 
       <AnimatePresence>
@@ -1849,17 +1852,22 @@ export function ManualCalendar({
         )}
       </AnimatePresence>
 
-      {ruler && <TimeRuler key={`${ruler.eventId}:${ruler.date}`} title={ruler.title} point={ruler.point}
+      <AnimatePresence>{ruler && <TimeRuler key={`${ruler.eventId}:${ruler.date}`} title={ruler.title} point={ruler.point}
         busy={dayBusyRanges(events, ruler.date, timezone, ruler.eventId)}
         window={rulerWindow(ruler.date)}
         onCommit={(start, end) => void saveRulerTime({ ...rangeToInstants(ruler.date, start, end, timezone), allDay: false }, "Time set.")}
         onAllDay={() => void saveRulerTime({ start: ruler.date, end: nextCalendarDate(ruler.date), allDay: true }, "Set to all day.")}
-        onClose={() => setRuler(null)} />}
+        onClose={() => setRuler(null)} />}</AnimatePresence>
       {cardDrag.ghostNode}
       {scopeDialog}
 
-      {dragGhost && (
-        <div
+      <AnimatePresence>{dragGhost && (
+        <motion.div
+          key="ghost"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.12, ease: "easeOut" }}
           className="schedule-drag-ghost-wrap"
           style={{ left: `${dragGhost.x + 12}px`, top: `${dragGhost.y + 12}px` }}
           aria-hidden="true"
@@ -1867,8 +1875,8 @@ export function ManualCalendar({
           <DragMomentum>
             <div className="schedule-drag-ghost">{dragGhost.item.title}</div>
           </DragMomentum>
-        </div>
-      )}
+        </motion.div>
+      )}</AnimatePresence>
     </div>
   );
 }

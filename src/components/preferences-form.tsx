@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { TaskTypeMinutes, WeekdayKey, WeeklyWorkingHours } from "@/lib/capacity";
 import type { UserPreferences } from "@/lib/preferences";
 import { Button } from "./ui/button";
@@ -171,16 +171,18 @@ export function PreferencesForm({ initial }: { initial: UserPreferences }) {
             {pending ? "Saving..." : "Save preferences"}
           </Button>
         </div>
-        {message && (
+        <AnimatePresence>{message && (
           <motion.p
+            key={message}
             role={message === "Preferences saved." ? "status" : "alert"}
-            initial={{ y: reducedMotion ? 0 : 4 }}
-            animate={{ y: 0 }}
+            initial={{ opacity: 0, y: reducedMotion ? 0 : 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: reducedMotion ? 0 : 4 }}
             transition={{ duration: 0.15 }}
           >
             {message}
           </motion.p>
-        )}
+        )}</AnimatePresence>
       </fieldset>
     </form>
   );

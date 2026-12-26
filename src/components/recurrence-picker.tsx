@@ -1,6 +1,7 @@
 "use client";
 
 import type { RecurrenceFrequency, RecurrenceRule } from "@/lib/recurrence";
+import { Reveal } from "./presence";
 
 const WEEKDAYS = [
   { value: 1, label: "M", name: "Monday" },
@@ -73,7 +74,7 @@ export function RecurrencePicker({
         ))}
       </select>
 
-      {value && (
+      <Reveal show={value !== null}>{value && (
         <div className="recurrence-controls">
           {value.frequency === "weekly" && (
             <div className="recurrence-weekdays" role="group" aria-label="Repeat on weekdays">
@@ -133,7 +134,7 @@ export function RecurrencePicker({
             />
           </label>
         </div>
-      )}
+      )}</Reveal>
     </div>
   );
 }

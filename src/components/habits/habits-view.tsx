@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { useRouter } from "next/navigation";
 import { Archive, Check, Pencil, Plus, Trash2 } from "lucide-react";
 import type { DeletionPreview } from "@/lib/lifecycle";
@@ -8,7 +9,9 @@ import { addDays, currentStretch, habitStreaks, isHabitDue, weekdayOf, type Habi
 import { formatRecurrenceSummary } from "@/lib/recurrence";
 import { useConfirmation } from "../confirm-dialog";
 import { notifyMutation } from "../mutation-notice";
+import { PresenceItem } from "../presence";
 import { MoreMenu } from "../projects/item-menu";
+import { TodaySwap } from "../today-swap";
 import { Button } from "../ui/button";
 import { HabitForm } from "./habit-form";
 import { HabitTracker } from "./habit-tracker";
@@ -37,7 +40,8 @@ async function request(url: string, init?: { method: string; body: unknown }) {
 export function HabitsView({ habits, today, weekStart }: { habits: HabitWithDays[]; today: string; weekStart: number }) {
   const router = useRouter();
   const [picked, setPicked] = useState<string | null>(null);
-  const [form, setForm] = useState<{ habit?: HabitWithDays } | null>(null);
+  const [form, setForm] = useState<{ habit?: HabitWithDays; open: boolean; opening: number }>({ open: false, opening: 0 });
+  const openForm = (habit?: HabitWithDays) => setForm((f) => ({ habit, open: true, opening: f.opening + 1 }));
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const { confirm, confirmation } = useConfirmation();
   const saved = useMemo(() => new Set(habits.flatMap((h) => h.doneDates.map((d) => tickKey(h.id, d)))), [habits]);
@@ -74,19 +78,19 @@ export function HabitsView({ habits, today, weekStart }: { habits: HabitWithDays
   }
 
   const streakOf = (h: HabitWithDays) => habitStreaks([h], today).current;
-  const newHabit = <Button id="new-habit" onClick={() => setForm({})}><Plus size={17} aria-hidden="true" />New habit</Button>;
+  const newHabit = <Button id="new-habit" onClick={() => openForm()}><Plus size={17} aria-hidden="true" />New habit</Button>;
   return <div className="page">
     <header className="page-heading"><h1>Habits</h1>{active.length > 0 && newHabit}</header>
-    {active.length === 0 ? <div className="today-empty"><p>{habits.length ? "No active habits" : "Add your first habit"}</p>{newHabit}</div> : <>
+    <TodaySwap state={active.length ? "habits" : "empty"}>{active.length === 0 ? <div className="today-empty"><p>{habits.length ? "No active habits" : "Add your first habit"}</p>{newHabit}</div> : <>
       <HabitTracker habits={selected ? [selected] : shown} options={active} selectedId={selected?.id ?? null}
         onSelect={setPicked} today={today} weekStart={weekStart} />
       <h2 className="sr-only">Your habits</h2>
-      <ul className="habit-list">
+      <ul className="habit-list"><AnimatePresence initial={false}>
         {active.map((h) => {
           const error = actionErrors[h.id] || tickErrors[h.id], isSelected = selected?.id === h.id;
-          return <li key={h.id} className="habit-row" data-habit={h.id}>
+          return <PresenceItem key={h.id} className="habit-row" data-habit={h.id}>
             <div className="habit-row-main">
-              <button type="button" className="habit-name" aria-haspopup="dialog" onClick={() => setForm({ habit: h })}>{h.name}</button>
+              <button type="button" className="habit-name" aria-haspopup="dialog" onClick={() => openForm(h)}>{h.name}</button>
               <span className="today-meta">{scheduleLabel(h, today)}</span>
             </div>
             <div className="habit-week" role="group" aria-label={`${h.name}, last 7 days`}>
@@ -103,17 +107,17 @@ export function HabitsView({ habits, today, weekStart }: { habits: HabitWithDays
             <button type="button" className="habit-row-streak" aria-pressed={isSelected} aria-label={`${h.name}: ${streakOf(h)} in a row`} title="Show in tracker"
               onClick={() => setPicked(isSelected ? null : h.id)}><strong>{streakOf(h)}</strong> in a row</button>
             <div className="habit-row-menu"><MoreMenu label={`Actions for ${h.name}`} entries={[
-              { label: "Edit", icon: <Pencil size={15} aria-hidden="true" />, onSelect: () => setForm({ habit: h }) },
+              { label: "Edit", icon: <Pencil size={15} aria-hidden="true" />, onSelect: () => openForm(h) },
               { label: "Archive", icon: <Archive size={15} aria-hidden="true" />, onSelect: () => void archive(h) },
               "separator",
               { label: "Delete", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(h) },
             ]} /></div>
             {error && <p role="alert" className="error-message text-sm habit-row-error">{error}</p>}
-          </li>;
+          </PresenceItem>;
         })}
-      </ul>
-    </>}
-    {form && <HabitForm key={form.habit?.id ?? "new"} habit={form.habit} today={today} onClose={() => setForm(null)} />}
+      </AnimatePresence></ul>
+    </>}</TodaySwap>
+    <HabitForm key={form.opening} open={form.open} habit={form.habit} today={today} onClose={() => setForm((f) => ({ ...f, open: false }))} />
     {confirmation}
   </div>;
 }

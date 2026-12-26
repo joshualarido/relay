@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Reveal } from "./presence";
 import { ChevronRight, Clock, Flag, GripVertical, Search, X } from "lucide-react";
 import type { Event, Project, Task } from "@/lib/db/schema";
 import { groupUnscheduledTasks, listDatelessProjects, listUnscheduledEvents } from "@/lib/calendar-schedule";
@@ -234,16 +235,16 @@ export function SchedulePanel({
         />
       </div>
 
-      {pickedItem && (
+      <Reveal show={Boolean(pickedItem)}>
         <div className="schedule-picked-bar" role="status">
           <span>
-            Placing: <strong>{pickedItem.title}</strong>
+            Placing: <strong>{pickedItem?.title}</strong>
           </span>
           <button type="button" className="text-quiet" onClick={() => onPickItem(null)}>
             Cancel
           </button>
         </div>
-      )}
+      </Reveal>
 
       {error && (
         <p role="alert" className="error-message schedule-error">
@@ -264,10 +265,8 @@ export function SchedulePanel({
             <span>Projects without a deadline</span>
             <span className="schedule-section-count">{datelessProjects.length}</span>
           </button>
-          {openSections.projects && (
-            datelessProjects.length === 0 ? (
-              <p className="muted text-sm schedule-empty">All projects have deadlines.</p>
-            ) : (
+          <Reveal show={openSections.projects}>{openSections.projects && <>
+              <Reveal show={datelessProjects.length === 0}><p className="muted text-sm schedule-empty">All projects have deadlines.</p></Reveal>
               <ul className="schedule-list">
                 <AnimatePresence initial={false}>
                   {datelessProjects.map((project) => {
@@ -278,7 +277,8 @@ export function SchedulePanel({
                       <motion.li
                         key={project.id}
                         layout={!reduce}
-                        initial={false}
+                        initial={reduce ? false : { opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
                         exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0, marginBottom: 0 }}
                         transition={{ duration: reduce ? 0 : 0.18, ease: "easeOut" }}
                       >
@@ -300,8 +300,7 @@ export function SchedulePanel({
                   })}
                 </AnimatePresence>
               </ul>
-            )
-          )}
+          </>}</Reveal>
         </section>
 
         {/* 2) Unscheduled tasks */}
@@ -316,10 +315,8 @@ export function SchedulePanel({
             <span>Unscheduled tasks</span>
             <span className="schedule-section-count">{unscheduledTaskCount}</span>
           </button>
-          {openSections.tasks && (
-            unscheduledTaskGroups.length === 0 ? (
-              <p className="muted text-sm schedule-empty">No unscheduled tasks.</p>
-            ) : (
+          <Reveal show={openSections.tasks}>{openSections.tasks && <>
+              <Reveal show={unscheduledTaskGroups.length === 0}><p className="muted text-sm schedule-empty">No unscheduled tasks.</p></Reveal>
               <ul className="schedule-list">
                 <AnimatePresence initial={false}>
                   {unscheduledTaskGroups.flatMap((group) =>
@@ -332,7 +329,8 @@ export function SchedulePanel({
                         <motion.li
                           key={task.id}
                           layout={!reduce}
-                          initial={false}
+                          initial={reduce ? false : { opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: "auto" }}
                           exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0, marginBottom: 0 }}
                           transition={{ duration: reduce ? 0 : 0.18, ease: "easeOut" }}
                         >
@@ -359,8 +357,7 @@ export function SchedulePanel({
                   )}
                 </AnimatePresence>
               </ul>
-            )
-          )}
+          </>}</Reveal>
         </section>
 
         {/* 3) Unscheduled events */}
@@ -375,10 +372,8 @@ export function SchedulePanel({
             <span>Unscheduled events</span>
             <span className="schedule-section-count">{unscheduledEvents.length}</span>
           </button>
-          {openSections.events && (
-            unscheduledEvents.length === 0 ? (
-              <p className="muted text-sm schedule-empty">No unscheduled events.</p>
-            ) : (
+          <Reveal show={openSections.events}>{openSections.events && <>
+              <Reveal show={unscheduledEvents.length === 0}><p className="muted text-sm schedule-empty">No unscheduled events.</p></Reveal>
               <ul className="schedule-list">
                 <AnimatePresence initial={false}>
                   {unscheduledEvents.map((ev) => {
@@ -390,7 +385,8 @@ export function SchedulePanel({
                       <motion.li
                         key={ev.id}
                         layout={!reduce}
-                        initial={false}
+                        initial={reduce ? false : { opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
                         exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0, marginBottom: 0 }}
                         transition={{ duration: reduce ? 0 : 0.18, ease: "easeOut" }}
                       >
@@ -415,8 +411,7 @@ export function SchedulePanel({
                   })}
                 </AnimatePresence>
               </ul>
-            )
-          )}
+          </>}</Reveal>
         </section>
       </div>
 

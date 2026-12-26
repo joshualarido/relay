@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { Dialog } from "radix-ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Archive, CalendarDays, Clock, ExternalLink, Folder, MapPin, Repeat, Trash2, X } from "lucide-react";
@@ -369,16 +370,16 @@ export function EventPanel({
                           onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setRulerPoint({ x: r.left, y: r.bottom }); }}>
                           <Clock size={14} aria-hidden="true" />Set time
                         </button>
-                        {rulerPoint !== undefined && (() => {
+                        <AnimatePresence>{rulerPoint !== undefined && (() => {
                           const tz = current.timezone || timezone;
                           const day = current.allDay ? displayRange.start.slice(0, 10) : instantToLocal(displayRange.start, tz).slice(0, 10);
-                          return <TimeRuler title={current.title} point={rulerPoint}
+                          return <TimeRuler key="ruler" title={current.title} point={rulerPoint}
                             busy={dayBusyRanges(workspace?.events ?? [], day, tz, current.id)}
                             window={{ start: 9 * 60, end: 18 * 60 }}
                             onCommit={(start, end) => { setRulerPoint(undefined); void patch({ ...rangeToInstants(day, start, end, tz), allDay: false, timezone: tz }, "Time set."); }}
                             onAllDay={() => { setRulerPoint(undefined); void patch({ start: day, end: Temporal.PlainDate.from(day).add({ days: 1 }).toString(), allDay: true }, "Set to all day."); }}
                             onClose={() => setRulerPoint(undefined)} />;
-                        })()}
+                        })()}</AnimatePresence>
                         <div className="detail-time-inputs">
                           <input
                             aria-label="Event start"

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useDraggable } from "@dnd-kit/core";
 import { GripVertical, Plus, Search, X } from "lucide-react";
 import type { Task } from "@/lib/db/schema";
 import { looseTasks } from "@/lib/project-board";
+import { PresenceItem, Reveal } from "../presence";
 import { useBoard } from "./projects-view";
 
 function clampPanel(x: number, y: number, width: number, height: number) {
@@ -19,7 +20,7 @@ function clampPanel(x: number, y: number, width: number, height: number) {
 function LooseRow({ task, selected, projectName, onSelect }: { task: Task; selected: boolean; projectName: string; onSelect: () => void }) {
   const board = useBoard();
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: `panel-task:${task.id}`, data: { type: "task", task, from: "panel" } });
-  return <li className="unassigned-row">
+  return <PresenceItem className="unassigned-row">
     {/* The row is a drag handle (mouse, long-press, keyboard via the board's sensor). */}
     <div ref={setNodeRef} {...listeners} {...attributes} role="button" tabIndex={-1} aria-roledescription="draggable task"
       className="schedule-item" data-unassigned-item={task.id} data-selected={selected ? "true" : undefined} data-dragging={isDragging || undefined}
@@ -31,7 +32,7 @@ function LooseRow({ task, selected, projectName, onSelect }: { task: Task; selec
       onClick={() => void board.moveTask(task.id, { projectId: board.selectedKey, status: "To do" }, `Moved to ${projectName}.`)}>
       <Plus size={15} aria-hidden="true" />
     </button>
-  </li>;
+  </PresenceItem>;
 }
 
 /** Floating list of tasks with no project; drag one onto the open board (or a project row) to assign it. */
@@ -95,6 +96,7 @@ export function UnassignedPanel({ onClose, dragActive, anchor }: { onClose: () =
   return <motion.aside ref={panelRef} tabIndex={-1} className="schedule-panel unassigned-panel" role="region" aria-label="Loose tasks"
     data-unassigned-panel="true" onKeyDown={onKeyDown}
     initial={reduce ? false : { opacity: 0, scale: 0.96, y: -4 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+    exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -4 }}
     transition={{ duration: reduce ? 0 : 0.15, ease: "easeOut" }}
     style={pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : undefined}>
     <div className="schedule-panel-header" onPointerDown={onHeaderPointerDown}>
@@ -109,10 +111,11 @@ export function UnassignedPanel({ onClose, dragActive, anchor }: { onClose: () =
         onChange={(e) => { setQuery(e.target.value); setIndex(0); }} />
     </div>
     <div className="schedule-lists">
-      {items.length === 0
-        ? <p className="muted text-sm schedule-empty">No loose tasks.</p>
-        : <ul className="schedule-list">{items.map((task, i) =>
-          <LooseRow key={task.id} task={task} selected={i === safe} projectName={projectName} onSelect={() => setIndex(i)} />)}</ul>}
+      <div>
+        <Reveal show={items.length === 0}><p className="muted text-sm schedule-empty">No loose tasks.</p></Reveal>
+        <ul className="schedule-list"><AnimatePresence initial={false}>{items.map((task, i) =>
+          <LooseRow key={task.id} task={task} selected={i === safe} projectName={projectName} onSelect={() => setIndex(i)} />)}</AnimatePresence></ul>
+      </div>
     </div>
   </motion.aside>;
 }

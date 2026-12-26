@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { toast } from "sonner";
+import { PresenceItem, Reveal } from "./presence";
 import { useConfirmation } from "./confirm-dialog";
 import { Button } from "./ui/button";
 
@@ -61,7 +63,7 @@ export function AiAccess({ initial, endpoint }: { initial: Token[]; endpoint: st
         <input id="token-name" value={name} maxLength={60} required onChange={(e) => setName(e.target.value)} /></div>
       <Button type="submit" variant="outline" disabled={pending}>Create token</Button>
     </form>
-    {created && <div className="stack" role="status">
+    <Reveal show={created !== null}>{created && <div className="stack" role="status">
       <p><strong>Copy this token now.</strong> It will not be shown again.</p>
       <code className="break-all">{created}</code>
       <div className="flex flex-wrap gap-2">
@@ -69,13 +71,13 @@ export function AiAccess({ initial, endpoint }: { initial: Token[]; endpoint: st
         <Button variant="outline" onClick={() => copy(command!)}>Copy Claude Code command</Button>
         <Button variant="ghost" onClick={() => setCreated(null)}>Done</Button>
       </div>
-    </div>}
-    {tokens.length > 0 && <ul className="stack" aria-label="Access tokens">
-      {tokens.map((t) => <li key={t.id} className="flex items-center justify-between gap-2">
+    </div>}</Reveal>
+    <Reveal show={tokens.length > 0}><ul className="stack" aria-label="Access tokens"><AnimatePresence initial={false}>
+      {tokens.map((t) => <PresenceItem key={t.id} className="flex items-center justify-between gap-2">
         <div><p>{t.name}</p><p className="muted" suppressHydrationWarning>Created {when(t.createdAt)} · Last used {when(t.lastUsedAt)}</p></div>
         <Button variant="destructive" onClick={() => revoke(t)}>Revoke</Button>
-      </li>)}
-    </ul>}
+      </PresenceItem>)}
+    </AnimatePresence></ul></Reveal>
     {error && <p role="alert" className="error-message">{error}</p>}
     {confirmation}
   </div>;

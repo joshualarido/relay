@@ -11,8 +11,8 @@ import { notifyMutation } from "../mutation-notice";
 import { RecurrencePicker } from "../recurrence-picker";
 import { Button } from "../ui/button";
 
-/** The detail sheet for a new or existing habit. Mount it to open it; `onClose` runs once it is dismissed or saved. */
-export function HabitForm({ habit, today, onClose }: { habit?: Habit; today: string; onClose: () => void }) {
+/** The details dialog for a new or existing habit. Keep it mounted with `open` false so it can animate out; change its key for each opening. */
+export function HabitForm({ open, habit, today, onClose }: { open: boolean; habit?: Habit; today: string; onClose: () => void }) {
   const router = useRouter();
   const current = habit && currentStretch(habit.schedule);
   const [name, setName] = useState(habit?.name ?? "");
@@ -51,7 +51,7 @@ export function HabitForm({ habit, today, onClose }: { habit?: Habit; today: str
   const invalid = (key: string) => ({ "aria-invalid": Boolean(fields[key]), "aria-describedby": fields[key] ? `habit-${key}-error` : undefined });
   const keepOpen = (e: Event) => { if (pending) e.preventDefault(); };
 
-  return <Dialog.Root open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
+  return <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !pending) onClose(); }}>
     <Dialog.Portal><Dialog.Overlay className="dialog-overlay" />
       <Dialog.Content className="detail-sheet" aria-describedby={undefined} onInteractOutside={keepOpen} onEscapeKeyDown={keepOpen}
         onOpenAutoFocus={(e) => { if (!habit) { e.preventDefault(); nameInput.current?.focus(); } }}

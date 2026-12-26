@@ -54,8 +54,8 @@ export default async function TodayPage({ searchParams }: {
     <TodayGlance day={day} timezone={timezone} projectNames={projectNames} />
     <div className="today-layout">
       <div className="today-primary">
-        {day.overdue.length > 0 && <CatchUp tasks={day.overdue} today={day.today} tomorrow={tomorrow.toPlainDate().toString()} timezone={timezone} />}
-        {day.schedule.length > 0 && <TodayTimeline items={day.schedule} timezone={timezone} dayStart={start.epochMilliseconds} dayEnd={tomorrow.epochMilliseconds} />}
+        <CatchUp tasks={day.overdue} today={day.today} tomorrow={tomorrow.toPlainDate().toString()} timezone={timezone} />
+        <TodayTimeline items={day.schedule} timezone={timezone} dayStart={start.epochMilliseconds} dayEnd={tomorrow.epochMilliseconds} />
         <TodaySwap state={day.dayState}>
         {day.dayState === "empty" ? (
           <div className="today-empty"><p>Nothing planned today</p><CaptureButton /></div>
@@ -72,7 +72,7 @@ export default async function TodayPage({ searchParams }: {
           />
         ) : null}
         </TodaySwap>
-        {day.habits.length > 0 && <TodayHabits today={day.today} habits={day.habits} />}
+        <TodayHabits today={day.today} habits={day.habits} />
       </div>
       <aside className="today-secondary" aria-label="Progress">
         <TodayProgress tasks={allTasks} projects={projects} timezone={timezone} now={nowIso}

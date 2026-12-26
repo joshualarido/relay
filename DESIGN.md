@@ -91,6 +91,11 @@ Sentence case everywhere. No all-caps labels.
 Only in answer to an action (open, close, complete, drag), 150-200ms
 ease-out. No page-load choreography. Reduced motion turns it off.
 
+Whatever animates in also animates out, slightly faster: dialogs, menus,
+popovers, floating panels, collapsible sections, screens and list rows. Closing
+content keeps its text until it has gone. Use `components/presence.tsx` for
+sections and rows.
+
 ## Review
 
 Check 1440x900, 1366x768 and 390x844 in both light and dark, plus keyboard

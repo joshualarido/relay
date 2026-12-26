@@ -15,7 +15,8 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { useReducedMotion } from "motion/react";
+import { AnimatePresence, useReducedMotion } from "motion/react";
+import { PresenceItem, usePresenceMotion } from "./presence";
 import {
   SortableContext,
   sortableKeyboardCoordinates,
@@ -78,10 +79,12 @@ function SortableQueueRow({
     transition: withFade(transition),
   };
   const recurrenceLabel = formatRecurrenceSummary(task.recurrenceRule);
+  const rowRef = useRef<HTMLLIElement>(null);
+  usePresenceMotion(rowRef);
 
   return (
     <li
-      ref={setNodeRef}
+      ref={(el) => { rowRef.current = el; setNodeRef(el); }}
       style={style}
       className={`today-row-wrap${grouped ? " is-grouped" : ""}${isDragging || dimmed ? " is-dragging" : ""}`}
       data-task-row={task.id}
@@ -157,9 +160,11 @@ function SortableGroupHeader({
     transition: SORT_TRANSITION,
   });
   const { touchListeners, mouseListeners, keyboardListeners } = splitDragListeners(listeners);
+  const rowRef = useRef<HTMLLIElement>(null);
+  usePresenceMotion(rowRef);
   return (
     <li
-      ref={setNodeRef}
+      ref={(el) => { rowRef.current = el; setNodeRef(el); }}
       style={{ transform: CSS.Translate.toString(transform), transition: withFade(transition) }}
       className={`queue-group-header${isDragging ? " is-dragging" : ""}`}
       data-queue-group={id.slice(GROUP_PREFIX.length)}
@@ -367,7 +372,7 @@ export function TodayQueue({
           onDragEnd={onDragEnd}
         >
           <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-            <ol className="today-list today-queue">
+            <ol className="today-list today-queue"><AnimatePresence initial={false}>
               {rows.map((row) =>
                 row.kind === "header" ? (
                   <SortableGroupHeader
@@ -391,7 +396,7 @@ export function TodayQueue({
                   />
                 ),
               )}
-            </ol>
+            </AnimatePresence></ol>
           </SortableContext>
           <DragOverlay dropAnimation={reduce ? null : DROP_ANIMATION}>
             {activeGroup ? (
@@ -429,10 +434,10 @@ export function TodayQueue({
         </DndContext>
       )}
 
-      {doneTasks.length > 0 && (
-        <ul className="today-list today-queue-done" aria-label="Completed today">
+      <AnimatePresence initial={false}>{doneTasks.length > 0 && (
+        <PresenceItem as="ul" key="done" className="today-list today-queue-done" aria-label="Completed today"><AnimatePresence initial={false}>
           {doneTasks.map((task) => (
-            <li key={task.id} className="today-row-wrap" data-task-row={task.id}>
+            <PresenceItem key={task.id} className="today-row-wrap" data-task-row={task.id}>
               <div className="today-row is-done">
                 <span className="complete-mark" role="img" aria-label="Completed">
                   <Check size={13} aria-hidden="true" />
@@ -455,10 +460,10 @@ export function TodayQueue({
                   {task.taskType}
                 </span>
               </div>
-            </li>
+            </PresenceItem>
           ))}
-        </ul>
-      )}
+        </AnimatePresence></PresenceItem>
+      )}</AnimatePresence>
     </section>
   );
 }

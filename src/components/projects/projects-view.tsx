@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useReducedMotion } from "motion/react";
+import { AnimatePresence, useReducedMotion } from "motion/react";
 import {
   DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCorners, pointerWithin, useSensor, useSensors,
   type CollisionDetection, type DragEndEvent, type DragStartEvent,
@@ -89,6 +89,9 @@ function useBoardState({ projects: serverProjects, tasks: allServerTasks, events
   const server = useRef({ projects: serverProjects, tasks: serverTasks });
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => { latest.current = { projects, tasks }; }, [projects, tasks]);
+  // Where each task was last shown, so a card moving between columns glides instead of closing and opening again.
+  const placed = useRef(new Set<string>());
+  useEffect(() => { placed.current = new Set(tasks.map((t) => `${projectKey(t.projectId)}:${t.id}`)); }, [tasks]);
   useEffect(() => { server.current = { projects: serverProjects, tasks: serverTasks }; }, [serverProjects, serverTasks]);
 
   // Fresh server data replaces local state, except while saves are in flight (their own refresh follows).
@@ -283,7 +286,7 @@ function useBoardState({ projects: serverProjects, tasks: allServerTasks, events
 
   return {
     projects, tasks, groups, byProject, summaries, scheduledTaskIds, events: upcomingEvents(activeEvents, tasks, selectedKey, now, timezone),
-    timezone, today: dateInTimezone(now, timezone), selectedKey, selected, level, sheetTask, projectSheet, pending: busy > 0, error, setError, instant, completing,
+    timezone, today: dateInTimezone(now, timezone), selectedKey, selected, level, sheetTask, projectSheet, pending: busy > 0, error, setError, instant, placed, completing,
     select, backToList, openTask, openProject, closeSheet, moveTask, completeTask, moveProject, createTask, createProject, patchTask, patchProject,
     scheduleTask: (taskId: string) => router.push(`/calendar?schedule=1&task=${taskId}`),
     archiveTask,
@@ -449,7 +452,9 @@ export function ProjectsView(props: Props) {
         <ProjectList creating={creating} setCreating={setCreating} dragging={active?.type ?? null} />
         <TaskBoard dragging={active?.type ?? null} reduce={Boolean(reduce)} />
       </div>
-      {board.panelOpen && board.selectedKey !== NO_PROJECT && <UnassignedPanel dragActive={active !== null} anchor={board.panelAnchor} onClose={closePanel} />}
+      <AnimatePresence>
+        {board.panelOpen && board.selectedKey !== NO_PROJECT && <UnassignedPanel key="loose-tasks" dragActive={active !== null} anchor={board.panelAnchor} onClose={closePanel} />}
+      </AnimatePresence>
       <DragOverlay dropAnimation={reduce ? null : DROP_ANIMATION}>
         {active?.type === "task" ? (
           <DragMomentum>

@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence } from "motion/react";
 import { ArchiveRestore, Clock, Folder, Repeat, SquareCheck, Trash2 } from "lucide-react";
 import type { Event, Habit, Project, Task } from "@/lib/db/schema";
 import type { DeletionPreview } from "@/lib/lifecycle";
 import { Button } from "./ui/button";
+import { PresenceItem, Reveal } from "./presence";
 import { notifyMutation } from "./mutation-notice";
 import { useConfirmation } from "./confirm-dialog";
 import { useWorkspace } from "./workspace-store";
@@ -189,14 +191,15 @@ export function ArchivesView({
         </p>
       )}
 
-      {empty && <p className="muted">Nothing archived.</p>}
+      <Reveal show={empty}><p className="muted">Nothing archived.</p></Reveal>
 
+      <AnimatePresence initial={false}>
       {tasks.length > 0 && (
-        <section className="today-section" aria-labelledby="archived-tasks-heading">
+        <PresenceItem as="section" key="tasks" trailing={36} className="today-section" aria-labelledby="archived-tasks-heading">
           <h2 id="archived-tasks-heading">Tasks</h2>
-          <ul className="today-list">
+          <ul className="today-list"><AnimatePresence initial={false}>
             {tasks.map((t) => (
-              <li key={t.id} className="today-row">
+              <PresenceItem key={t.id} className="today-row">
                 <div className="archive-row-body">
                   <SquareCheck size={15} className="timeline-icon" aria-hidden="true" />
                   <span className="task-title">{t.title}</span>
@@ -217,18 +220,18 @@ export function ArchivesView({
                     <Trash2 size={15} aria-hidden="true" />
                   </Button>
                 </div>
-              </li>
+              </PresenceItem>
             ))}
-          </ul>
-        </section>
+          </AnimatePresence></ul>
+        </PresenceItem>
       )}
 
       {events.length > 0 && (
-        <section className="today-section" aria-labelledby="archived-events-heading">
+        <PresenceItem as="section" key="events" trailing={36} className="today-section" aria-labelledby="archived-events-heading">
           <h2 id="archived-events-heading">Events</h2>
-          <ul className="today-list">
+          <ul className="today-list"><AnimatePresence initial={false}>
             {events.map((ev) => (
-              <li key={ev.id} className="today-row">
+              <PresenceItem key={ev.id} className="today-row">
                 <div className="archive-row-body">
                   <Clock size={15} className="timeline-icon" aria-hidden="true" />
                   <span className="task-title">{ev.title}</span>
@@ -249,18 +252,18 @@ export function ArchivesView({
                     <Trash2 size={15} aria-hidden="true" />
                   </Button>
                 </div>
-              </li>
+              </PresenceItem>
             ))}
-          </ul>
-        </section>
+          </AnimatePresence></ul>
+        </PresenceItem>
       )}
 
       {projects.length > 0 && (
-        <section className="today-section" aria-labelledby="archived-projects-heading">
+        <PresenceItem as="section" key="projects" trailing={36} className="today-section" aria-labelledby="archived-projects-heading">
           <h2 id="archived-projects-heading">Projects</h2>
-          <ul className="today-list">
+          <ul className="today-list"><AnimatePresence initial={false}>
             {projects.map((p) => (
-              <li key={p.id} className="today-row">
+              <PresenceItem key={p.id} className="today-row">
                 <div className="archive-row-body">
                   <Folder size={15} className="timeline-icon" aria-hidden="true" />
                   <span className="task-title">{p.name}</span>
@@ -279,18 +282,18 @@ export function ArchivesView({
                     <Trash2 size={15} aria-hidden="true" />
                   </Button>
                 </div>
-              </li>
+              </PresenceItem>
             ))}
-          </ul>
-        </section>
+          </AnimatePresence></ul>
+        </PresenceItem>
       )}
 
       {habits.length > 0 && (
-        <section className="today-section" aria-labelledby="archived-habits-heading">
+        <PresenceItem as="section" key="habits" trailing={36} className="today-section" aria-labelledby="archived-habits-heading">
           <h2 id="archived-habits-heading">Habits</h2>
-          <ul className="today-list">
+          <ul className="today-list"><AnimatePresence initial={false}>
             {habits.map((h) => (
-              <li key={h.id} className="today-row">
+              <PresenceItem key={h.id} className="today-row">
                 <div className="archive-row-body">
                   <Repeat size={15} className="timeline-icon" aria-hidden="true" />
                   <span className="task-title">{h.name}</span>
@@ -304,11 +307,13 @@ export function ArchivesView({
                     <Trash2 size={15} aria-hidden="true" />
                   </Button>
                 </div>
-              </li>
+              </PresenceItem>
             ))}
-          </ul>
-        </section>
+          </AnimatePresence></ul>
+        </PresenceItem>
       )}
+
+      </AnimatePresence>
 
       {confirmation}
     </div>

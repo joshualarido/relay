@@ -1,25 +1,27 @@
 "use client";
 
 import { useId, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import type { Task } from "@/lib/db/schema";
 import { Button } from "./ui/button";
 import { notifyMutation } from "./mutation-notice";
+import { PresenceItem, Reveal } from "./presence";
 import { dateInTimezone } from "@/lib/dates";
 
 /** One collapsed line for overdue tasks; expands in place to move each one to a new date. */
 export function CatchUp({ tasks, today, tomorrow, timezone }: { tasks: Task[]; today: string; tomorrow: string; timezone: string }) {
   const [open, setOpen] = useState(false), id = useId();
-  return <section className="today-section catch-up" aria-label="Overdue">
-    <button type="button" className="catch-up-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+  return <AnimatePresence initial={false}>{tasks.length > 0 && <PresenceItem as="section" key="overdue" trailing={36} className="today-section catch-up" aria-label="Overdue">
+    <button type="button" className="catch-up-toggle" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
       <span className="catch-up-count">{tasks.length} overdue</span> · Review<ChevronDown size={15} aria-hidden="true" />
     </button>
-    <ul id={id} className="today-list" hidden={!open}>
+    <Reveal show={open}><ul id={id} className="today-list"><AnimatePresence initial={false}>
       {tasks.map((task) => <CatchUpRow key={task.id} task={task} today={today} tomorrow={tomorrow} timezone={timezone} />)}
-    </ul>
-  </section>;
+    </AnimatePresence></ul></Reveal>
+  </PresenceItem>}</AnimatePresence>;
 }
 
 const dueText = (task: Task, timezone: string) => {
@@ -30,13 +32,13 @@ const dueText = (task: Task, timezone: string) => {
 };
 
 function CatchUpRow({ task, today, tomorrow, timezone }: { task: Task; today: string; tomorrow: string; timezone: string }) {
-  return <li className="today-row catch-up-row" data-task-row={task.id}>
+  return <PresenceItem className="today-row catch-up-row" data-task-row={task.id}>
     <div className="today-row-body">
       <Link className="task-title" data-task-link={task.id} href={`/?task=${task.id}`} title="Edit task (E)" scroll={false}>{task.title}</Link>
       <span className="today-meta">Planned {dueText(task, timezone)}</span>
     </div>
     <MoveActions task={task} today={today} tomorrow={tomorrow} />
-  </li>;
+  </PresenceItem>;
 }
 
 type MovableTask = Pick<Task, "id" | "title" | "revision" | "dueDate" | "dueAt">;
