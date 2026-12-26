@@ -149,7 +149,7 @@ export function TaskPanel({ task, projects }: { task: Task | null; projects: Pro
     <>
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !pending && !prompting) close(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="sheet-overlay" />
+        <Dialog.Overlay className="dialog-overlay" />
         <Dialog.Content
           className="detail-sheet"
           aria-describedby={undefined}

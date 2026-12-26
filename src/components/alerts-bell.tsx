@@ -17,7 +17,7 @@ const subscribe = (onChange: () => void) => {
 };
 const useNarrow = () => useSyncExternalStore(subscribe, () => matchMedia(narrowQuery).matches, () => false);
 
-/** Header bell: a popover on desktop and a bottom sheet on phones, listing work that needs a day. */
+/** Header bell: a popover on desktop and a centred dialog on phones, listing work that needs a day. */
 export function AlertsBell({ alerts, today, tomorrow }: { alerts: Alerts; today: string; tomorrow: string }) {
   const [open, setOpen] = useState(false);
   const narrow = useNarrow(), titleId = useId();
@@ -30,7 +30,7 @@ export function AlertsBell({ alerts, today, tomorrow }: { alerts: Alerts; today:
   if (narrow) return <Dialog.Root open={open} onOpenChange={setOpen}>
     <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
     <Dialog.Portal>
-      <Dialog.Overlay className="sheet-overlay" />
+      <Dialog.Overlay className="dialog-overlay" />
       <Dialog.Content className="alerts-layer alerts-sheet" aria-describedby={undefined}>
         <Dialog.Title className="alerts-title">Alerts</Dialog.Title>
         <Dialog.Close asChild><Button variant="ghost" className="sheet-close" aria-label="Close alerts"><X size={18} aria-hidden="true" /></Button></Dialog.Close>

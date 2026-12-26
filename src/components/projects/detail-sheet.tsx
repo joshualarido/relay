@@ -124,12 +124,12 @@ function ProjectDetails({ project }: { project: Project }) {
   </>;
 }
 
-/** Details for a task or project: a side sheet on desktop, a bottom sheet on phones. Grows out of the card that opened it. */
+/** Details for a task or project: a centred dialog. Grows out of the card that opened it. */
 export function DetailSheet() {
   const board = useBoard();
   const reduce = useReducedMotion();
   const task = board.sheetTask, project = !task && board.projectSheet ? board.selected : null;
-  // Shared-element open: start at the card's box and settle into the sheet (a FLIP on transform).
+  // Shared-element open: start at the card's box and settle into the dialog (a FLIP on transform).
   const grow = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
     const { rect: origin } = takeSheetOrigin();
@@ -144,7 +144,7 @@ export function DetailSheet() {
   }, [reduce]);
   return <Dialog.Root open={Boolean(task || project)} onOpenChange={(open) => { if (!open) board.closeSheet(); }}>
     <Dialog.Portal>
-      <Dialog.Overlay className="sheet-overlay" />
+      <Dialog.Overlay className="dialog-overlay" />
       <Dialog.Content ref={grow} className="detail-sheet" onCloseAutoFocus={(e) => {
         e.preventDefault();
         const { focus } = takeSheetOrigin(true);

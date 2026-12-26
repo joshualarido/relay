@@ -276,7 +276,7 @@ export function EventPanel({
     <>
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !pending && !prompting) close(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="sheet-overlay" />
+        <Dialog.Overlay className="dialog-overlay" />
         <Dialog.Content className="detail-sheet" aria-describedby={undefined}>
           <Dialog.Close className="icon-button sheet-close" aria-label="Close event details" disabled={pending}>
             <X size={18} aria-hidden="true" />

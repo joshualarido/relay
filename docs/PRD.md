@@ -120,7 +120,7 @@ One tracker, one list. No stat cards.
   - **Deterministic tokens** (no AI): `#project` assigns a project, `@tomorrow`, `@fri` or `@17/12` sets the due date, `@fri 14:00-15:00` makes it a scheduled event, and `!` marks it important. Tokens render as removable chips as you type.
   - A Tab key or button toggles between Task and Event.
 - The same palette also searches and navigates (projects, tasks, "go to calendar").
-- **Inline editing everywhere:** click a title to rename it. Details open in a side sheet (desktop) or bottom sheet (mobile), never a separate page or modal form.
+- **Inline editing everywhere:** click a title to rename it. Details open in a centred dialog on every screen size, never a side or bottom sheet and never a separate page.
 - **Gestures**
   - Drag: projects between status groups, tasks between status groups, task to project, task or project into the calendar (Schedule mode), and moving or resizing events.
   - Mobile swipe: right to complete, left to push to tomorrow.
@@ -191,7 +191,7 @@ AI of any kind (§10), the Inbox page, Chat page, History page, check-ins, task 
 
 **Phase 1 — Design reset.** Impeccable writes the new DESIGN.md and PRODUCT.md. Rebuild the shell and navigation, then Today. Done when Today passes the "5-second test" on desktop and phone and an Impeccable critique raises no clutter findings.
 
-**Phase 2 — Projects and tasks.** Split view with the project list (status groups and drag) and the task board (status groups as kanban columns and drag), the No project entry, side sheet, `⋯` and context menus, and completion animation.
+**Phase 2 — Projects and tasks.** Split view with the project list (status groups and drag) and the task board (status groups as kanban columns and drag), the No project entry, detail dialog, `⋯` and context menus, and completion animation.
 
 **Phase 3 — Calendar.** Week, month and day views, inline create, move and resize, and **Schedule mode**: the floating panel, the drop rules, keyboard pick-up and drop, and tap-to-place.
 

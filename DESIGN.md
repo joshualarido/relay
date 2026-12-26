@@ -14,7 +14,7 @@ Rules:
 - **Cards only for things you can move or open.** Project and task cards on a
   board are the only cards. They are flat (raised surface, 1px hairline,
   10px corners, no shadow) and never nest.
-- **Floating layers** (menus, dialogs, side panels, toasts) are the only
+- **Floating layers** (menus, dialogs, toasts) are the only
   elements with a shadow.
 - **One accent.** Ink blue marks the current place, the primary action and
   focus. Everything else is neutral. Category colours (project deadline, task
@@ -80,6 +80,8 @@ Sentence case everywhere. No all-caps labels.
 - Inputs: canvas fill, control boundary, 2px accent focus ring.
 - Visible focus everywhere (2px accent outline, 2px offset).
 - Dialogs and menus: raised surface, hairline, soft shadow, Escape closes.
+- Every modal is centred, on desktop and phones. No side or bottom sheets. Menus and
+  popovers stay attached to the control that opened them.
 - Routine success and Undo are non-blocking notifications; failures are
   inline errors next to the input.
 - Empty states are one line naming the next action.

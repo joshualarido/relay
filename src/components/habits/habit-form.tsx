@@ -52,7 +52,7 @@ export function HabitForm({ habit, today, onClose }: { habit?: Habit; today: str
   const keepOpen = (e: Event) => { if (pending) e.preventDefault(); };
 
   return <Dialog.Root open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
-    <Dialog.Portal><Dialog.Overlay className="sheet-overlay" />
+    <Dialog.Portal><Dialog.Overlay className="dialog-overlay" />
       <Dialog.Content className="detail-sheet" aria-describedby={undefined} onInteractOutside={keepOpen} onEscapeKeyDown={keepOpen}
         onOpenAutoFocus={(e) => { if (!habit) { e.preventDefault(); nameInput.current?.focus(); } }}
         onCloseAutoFocus={(e) => {

@@ -65,16 +65,16 @@ test("desktop popover schedules unscheduled, overdue and deadline-risk tasks", a
   await expect(bell).toBeFocused();
 });
 
-test("mobile bottom sheet schedules a task and opens it", async ({ page, request, baseURL }, info) => {
-  test.skip(info.project.name !== "mobile", "Mobile sheet");
+test("mobile dialog schedules a task and opens it", async ({ page, request, baseURL }, info) => {
+  test.skip(info.project.name !== "mobile", "Mobile dialog");
   const s = await seed(request, baseURL!);
   await page.goto("/");
   const bell = page.locator(".today-header").getByRole("button", { name: /^Alerts/ });
   await bell.tap();
   const sheet = page.getByRole("dialog", { name: "Alerts" });
   await expect(sheet).toBeVisible();
-  // Docked to the bottom edge at full width once the slide-in settles.
-  await expect.poll(async () => { const b = (await sheet.boundingBox())!; return [Math.round(b.y + b.height), Math.round(b.width)]; }).toEqual([844, 390]);
+  // Centred on the screen once the open animation settles.
+  await expect.poll(async () => { const b = (await sheet.boundingBox())!; return [Math.abs(b.x * 2 + b.width - 390) <= 1, Math.abs(b.y * 2 + b.height - 844) <= 1]; }).toEqual([true, true]);
   await page.screenshot({ path: `${out}/mobile-sheet.png` });
 
   await taskRow(page, "Overdue", s.overdue.id).getByRole("button", { name: "Today" }).tap();
