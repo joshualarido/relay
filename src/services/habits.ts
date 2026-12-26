@@ -5,19 +5,24 @@ import { habit, habitLog, type Habit } from "../lib/db/schema";
 import { mutationIdSchema, recordOperation, replayMutation, requestHash } from "../lib/activity";
 import { dateInTimezone, dateOnlySchema } from "../lib/dates";
 import { AppError } from "../lib/errors";
-import { changeSchedule, currentStretch, habitStreaks, hasPast, isHabitDue, type HabitWithDays } from "../lib/habits";
+import { addDays, changeSchedule, currentStretch, habitDays, habitStreaks, hasPast, isHabitDue, type HabitWithDays } from "../lib/habits";
 import { getPreferences } from "../lib/preferences";
-import { recurrenceRuleSchema } from "../lib/recurrence";
+import { formatRecurrenceSummary, recurrenceRuleSchema } from "../lib/recurrence";
 
-const fields = {
+export const habitFields = {
   name: z.string().max(200).refine((v) => v.trim().length > 0, "Enter a habit name."),
   startDate: dateOnlySchema.refine((v) => v >= "2000-01-01", "Choose a date from 2000 on."),
   recurrenceRule: recurrenceRuleSchema,
 };
-const createSchema = z.object({ ...fields, mutationId: mutationIdSchema }).strict();
-const updateSchema = z.object(fields).partial().extend({ mutationId: mutationIdSchema }).strict();
+const createSchema = z.object({ ...habitFields, mutationId: mutationIdSchema }).strict();
+const updateSchema = z.object(habitFields).partial().extend({ mutationId: mutationIdSchema }).strict();
 const archiveSchema = z.object({ archived: z.boolean(), mutationId: mutationIdSchema }).strict();
 const logSchema = z.object({ date: dateOnlySchema, done: z.boolean() }).strict();
+const overviewSchema = z.object({
+  includeArchived: z.boolean().optional(), from: dateOnlySchema.optional(), to: dateOnlySchema.optional(),
+}).strict();
+
+const OVERVIEW_DAYS = 14, OVERVIEW_MAX_DAYS = 366;
 
 /** Today in the owner's preferred timezone. */
 export function habitToday(db: Pick<AppDatabase, "select">, ownerId: string, now = new Date().toISOString()) {
@@ -53,6 +58,36 @@ export function listDueHabits(db: Pick<AppDatabase, "select">, ownerId: string, 
     id: h.id, name: h.name, done: h.doneDates.includes(date),
     streakBefore: habitStreaks([{ schedule: h.schedule, doneDates: h.doneDates.filter((d) => d < date) }], date).current,
   }));
+}
+
+/** Every habit with its schedule, streaks and the days kept and missed in a date range (default: the last 14 days). */
+export function getHabitsOverview(db: Pick<AppDatabase, "select">, ownerId: string, input: unknown = {}) {
+  const data = overviewSchema.parse(input);
+  const today = habitToday(db, ownerId);
+  const to = data.to && data.to < today ? data.to : today;
+  const from = data.from ?? addDays(to, 1 - OVERVIEW_DAYS);
+  if (from > to) throw fieldError("from", "The from date must be on or before the to date and today.");
+  if (from <= addDays(to, -OVERVIEW_MAX_DAYS)) throw fieldError("from", `Choose a range of ${OVERVIEW_MAX_DAYS} days or less.`);
+  // Archived habits count toward the combined streak, as on the Habits screen.
+  const all = listHabits(db, ownerId, true);
+  return {
+    today, from, to,
+    allHabits: habitStreaks(all, today),
+    habits: all.filter((h) => data.includeArchived || !h.archivedAt).map((h) => {
+      const { startDate, rule } = currentStretch(h.schedule);
+      const dueToday = isHabitDue(h.schedule, today);
+      const due = habitDays([h], from, to).filter((d) => d.due > 0);
+      return {
+        id: h.id, name: h.name, revision: h.revision, archivedAt: h.archivedAt,
+        startDate, recurrenceRule: rule, scheduleSummary: formatRecurrenceSummary(rule),
+        dueToday, doneToday: dueToday && h.doneDates.includes(today),
+        streak: habitStreaks([h], today),
+        keptDays: due.filter((d) => d.done > 0).map((d) => d.date),
+        // Today is still open, so it is never missed.
+        missedDays: due.filter((d) => d.done === 0 && d.date !== today).map((d) => d.date),
+      };
+    }),
+  };
 }
 
 export function listArchivedHabits(db: Pick<AppDatabase, "select">, ownerId: string): Habit[] {

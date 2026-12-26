@@ -1,14 +1,17 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { type McpContext, runTool } from "./context";
 import {
+  archiveHabitInputSchema,
   archiveProjectInputSchema,
   batchApplyInputSchema,
   completeTaskInputSchema,
   createEventInputSchema,
+  createHabitInputSchema,
   createMcpHandlers,
   createProjectInputSchema,
   createTaskInputSchema,
   deleteEventInputSchema,
+  deleteHabitInputSchema,
   deleteProjectInputSchema,
   deleteTaskInputSchema,
   findFreeSlotsInputSchema,
@@ -16,8 +19,10 @@ import {
   getDayPlansInputSchema,
   getTodayInputSchema,
   reorderDayInputSchema,
+  setHabitDoneInputSchema,
   setWorkingHoursInputSchema,
   listEventsInputSchema,
+  listHabitsInputSchema,
   listProjectsInputSchema,
   listTasksInputSchema,
   moveTaskInputSchema,
@@ -25,6 +30,7 @@ import {
   searchInputSchema,
   undoLastActionInputSchema,
   updateEventInputSchema,
+  updateHabitInputSchema,
   updateProjectInputSchema,
   updateTaskInputSchema,
 } from "./handlers";
@@ -48,7 +54,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "get_today",
     {
       title: "Get Today",
-      description: "Today in Relay's model: capacity (working window, usable vs planned minutes), the ordered task queue (tasks have no clock times), summary.nextTask (first open task = Next up), summary.next (next timed event/deadline), fixed schedule (events + project deadlines), overdue tasks, active projects, and projectsTouched / projectSwitches / focusProjects for today. Each project's Context (its Markdown description, as a ~600-character excerpt) is in `projects[projectId].context`, given once per project rather than per task; plan with it. When `contextEmpty` is true, ask the user for the project's goal, client, links and decisions, then save them with update_project's description.",
+      description: "Today in Relay's model: capacity (working window, usable vs planned minutes), the ordered task queue (tasks have no clock times), summary.nextTask (first open task = Next up), summary.next (next timed event/deadline), fixed schedule (events + project deadlines), overdue tasks, active projects, and projectsTouched / projectSwitches / focusProjects for today. `habits` lists the habits due today: id, name, done, and streakBefore, the streak of scheduled days kept in a row up to yesterday, so the streak now is streakBefore + 1 once done is true. Habits use no capacity and are never overdue, but dayState is only \"clear\" once they are all done. Each project's Context (its Markdown description, as a ~600-character excerpt) is in `projects[projectId].context`, given once per project rather than per task; plan with it. When `contextEmpty` is true, ask the user for the project's goal, client, links and decisions, then save them with update_project's description.",
       inputSchema: getTodayInputSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -130,6 +136,17 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     (args) => runTool(() => handlers.get_day_plans(args)),
+  );
+
+  server.registerTool(
+    "list_habits",
+    {
+      title: "List Habits",
+      description: "List habits: name, schedule (startDate, recurrenceRule, scheduleSummary), revision, dueToday, doneToday, streak { current, best } in scheduled days kept in a row, and the keptDays and missedDays between from and to (default: the last 14 days). Days that were not scheduled are in neither list, and today is never missed while it is open. `allHabits` is the streak of days when every due habit was kept, archived ones included. Always read streaks from here; never work them out or guess. Habits are not tasks: they use no capacity and are never overdue.",
+      inputSchema: listHabitsInputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (args) => runTool(() => handlers.list_habits(args)),
   );
 
   // --- Write Tools: Planning ---
@@ -305,6 +322,63 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     (args) => runTool(() => handlers.schedule_task(args)),
   );
 
+  // --- Write Tools: Habits ---
+
+  server.registerTool(
+    "create_habit",
+    {
+      title: "Create Habit",
+      description: "Create a habit, something the user wants to keep doing on a schedule, with a record of each day. For work with an outcome that takes planned time, use a recurring task instead. Undoable until the habit has ticks; after that, use delete_habit.",
+      inputSchema: createHabitInputSchema,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    (args) => runTool(() => handlers.create_habit(args)),
+  );
+
+  server.registerTool(
+    "update_habit",
+    {
+      title: "Update Habit",
+      description: "Change a habit's name, start date or repeat rule. Schedule changes apply from today and never rewrite past days, so undo_last_action can only undo one on the day it was made. Restore an archived habit before editing it.",
+      inputSchema: updateHabitInputSchema,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    (args) => runTool(() => handlers.update_habit(args)),
+  );
+
+  server.registerTool(
+    "archive_habit",
+    {
+      title: "Archive Habit",
+      description: "Archive a habit (archived=true) or restore it (archived=false). History is kept, and days spent archived never count as missed. undo_last_action can only undo this on the same day; later, call this tool with the opposite value.",
+      inputSchema: archiveHabitInputSchema,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    (args) => runTool(() => handlers.archive_habit(args)),
+  );
+
+  server.registerTool(
+    "delete_habit",
+    {
+      title: "Delete Habit",
+      description: "Soft-delete a habit and its history (reversible via Undo, which brings the ticks back). Pass dryRun=true to preview first. To stop a habit but keep its history, use archive_habit.",
+      inputSchema: deleteHabitInputSchema,
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    },
+    (args) => runTool(() => handlers.delete_habit(args)),
+  );
+
+  server.registerTool(
+    "set_habit_done",
+    {
+      title: "Tick Habit",
+      description: "Tick a habit as done for a day (done=true) or untick it (done=false). Defaults to today; past scheduled days can be corrected, but future and unscheduled days are refused. Repeating a call is safe. Ticks are NOT in the activity log: never use undo_last_action to reverse one, because it would undo an older, unrelated change. To reverse a tick, call this tool again for the same date with done=false (or done=true to put it back).",
+      inputSchema: setHabitDoneInputSchema,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    (args) => runTool(() => handlers.set_habit_done(args)),
+  );
+
   // --- Batch & Safety Tools ---
 
   server.registerTool(
@@ -322,7 +396,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "undo_last_action",
     {
       title: "Undo Last Action",
-      description: "Undo the most recent undoable mutation (or a specific operationId) safely without overwriting later work.",
+      description: "Undo the most recent undoable mutation (or a specific operationId) safely without overwriting later work. Habit ticks are not recorded here: reverse one with set_habit_done, never with this tool.",
       inputSchema: undoLastActionInputSchema,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -336,7 +410,7 @@ export function createRelayMcpServer(ctx: McpContext): McpServer {
     "relay://today",
     {
       title: "Relay Today Snapshot",
-      description: "Live JSON snapshot of today: capacity, ordered task queue, next task, fixed schedule, overdue tasks, and active projects.",
+      description: "Live JSON snapshot of today: capacity, ordered task queue, next task, fixed schedule, overdue tasks, active projects, and habits due today.",
       mimeType: "application/json",
     },
     (uri) => ({
