@@ -102,6 +102,14 @@ describe("habits", () => {
     expect(getHabit(w.db, w.alice.id, h.id).name).toBe("Read");
   });
 
+  it("gives Today the streak before today, whether or not today is ticked", () => {
+    const h = make({ startDate: "2026-12-20" });
+    for (const d of [22, 23, 24]) tick(h.id, `2026-12-${d}`);
+    expect(listDueHabits(w.db, w.alice.id, TODAY)).toEqual([{ id: h.id, name: h.name, done: false, streakBefore: 3 }]);
+    tick(h.id);
+    expect(listDueHabits(w.db, w.alice.id, TODAY)).toEqual([{ id: h.id, name: h.name, done: true, streakBefore: 3 }]);
+  });
+
   it("archives without rewriting the past or counting archived days, and restores", () => {
     const h = make({ startDate: "2026-12-20" });
     tick(h.id, "2026-12-24");
@@ -136,7 +144,7 @@ describe("habits", () => {
     const without = run();
     const h = make(), missed = make({ name: "Old", startDate: "2026-12-01", recurrenceRule: { frequency: "weekly", interval: 1, weekdays: [4] } });
     const day = run();
-    expect(day.habits).toEqual([{ id: h.id, name: "Read", done: false }]);
+    expect(day.habits).toEqual([{ id: h.id, name: "Read", done: false, streakBefore: 0 }]);
     expect(day.overdue).toEqual([]);
     expect(isHabitDue(missed.schedule, "2026-12-24")).toBe(true);
     for (const key of ["capacity", "summary", "focus", "tasks"] as const) expect(day[key]).toEqual(without[key]);

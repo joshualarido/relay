@@ -11,7 +11,7 @@ import { notifyMutation } from "../mutation-notice";
 import { RecurrencePicker } from "../recurrence-picker";
 import { Button } from "../ui/button";
 
-/** Create or edit a habit. Mount it to open it; `onClose` runs once it is dismissed or saved. */
+/** The detail sheet for a new or existing habit. Mount it to open it; `onClose` runs once it is dismissed or saved. */
 export function HabitForm({ habit, today, onClose }: { habit?: Habit; today: string; onClose: () => void }) {
   const router = useRouter();
   const current = habit && currentStretch(habit.schedule);
@@ -21,6 +21,7 @@ export function HabitForm({ habit, today, onClose }: { habit?: Habit; today: str
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [fields, setFields] = useState<Record<string, string[]>>({});
+  const nameInput = useRef<HTMLInputElement>(null);
   // A retry of the same input reuses its mutation id, so it can never save twice.
   const attempt = useRef({ payload: "", id: "" });
 
@@ -51,19 +52,25 @@ export function HabitForm({ habit, today, onClose }: { habit?: Habit; today: str
   const keepOpen = (e: Event) => { if (pending) e.preventDefault(); };
 
   return <Dialog.Root open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
-    <Dialog.Portal><Dialog.Overlay className="dialog-overlay" />
-      <Dialog.Content className="form-dialog" aria-describedby={undefined} onInteractOutside={keepOpen} onEscapeKeyDown={keepOpen}>
-        <Dialog.Title className="text-xl font-semibold">{habit ? "Edit habit" : "New habit"}</Dialog.Title>
-        <Dialog.Close asChild><Button variant="ghost" className="dialog-close" aria-label="Close habit form" disabled={pending}><X size={20} /></Button></Dialog.Close>
-        <form className="habit-form" onSubmit={submit}><fieldset disabled={pending} className="stack">
-          <div className="field"><label htmlFor="habit-name">Name</label>
-            <input id="habit-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} autoFocus {...invalid("name")} />{problem("name")}</div>
-          <div className="field" role="group" aria-labelledby="habit-repeat"><span id="habit-repeat" className="text-sm font-medium">Repeats</span>
+    <Dialog.Portal><Dialog.Overlay className="sheet-overlay" />
+      <Dialog.Content className="detail-sheet" aria-describedby={undefined} onInteractOutside={keepOpen} onEscapeKeyDown={keepOpen}
+        onOpenAutoFocus={(e) => { if (!habit) { e.preventDefault(); nameInput.current?.focus(); } }}
+        onCloseAutoFocus={(e) => {
+          // No Dialog.Trigger, so say where focus goes: the habit's row, or the New habit button.
+          e.preventDefault();
+          document.querySelector<HTMLElement>(habit ? `[data-habit="${habit.id}"] .habit-name` : "#new-habit")?.focus();
+        }}>
+        <Dialog.Close className="icon-button sheet-close" aria-label="Close details" disabled={pending}><X size={18} aria-hidden="true" /></Dialog.Close>
+        <Dialog.Title asChild><h2 className="sheet-title">{habit ? habit.name : "New habit"}</h2></Dialog.Title>
+        <form className="habit-form" onSubmit={submit}><fieldset disabled={pending}>
+          <div className="sheet-field"><label className="sheet-label" htmlFor="habit-name">Name</label>
+            <input id="habit-name" ref={nameInput} value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} {...invalid("name")} />{problem("name")}</div>
+          <div className="sheet-field" role="group" aria-labelledby="habit-repeat"><span id="habit-repeat" className="sheet-label">Repeat</span>
             <RecurrencePicker value={rule} onChange={(next) => { if (next) setRule(next); }} required />{problem("recurrenceRule")}</div>
-          <div className="field"><label htmlFor="habit-start">Start date</label>
+          <div className="sheet-field"><label className="sheet-label" htmlFor="habit-start">Start date</label>
             <input id="habit-start" className="habit-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required {...invalid("startDate")} />{problem("startDate")}</div>
           {error && <p role="alert" className="error-message">{error}</p>}
-          <div className="form-actions">
+          <div className="sheet-actions habit-form-actions">
             <Dialog.Close asChild><Button variant="outline" type="button">Cancel</Button></Dialog.Close>
             <Button type="submit">{pending ? "Saving..." : habit ? "Save habit" : "Create habit"}</Button>
           </div>

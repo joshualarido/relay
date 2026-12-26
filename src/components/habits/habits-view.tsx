@@ -21,7 +21,7 @@ const utc = (date: string) => new Date(`${date}T12:00:00Z`);
 
 function scheduleLabel(habit: HabitWithDays, today: string) {
   const { rule, startDate } = currentStretch(habit.schedule);
-  const summary = formatRecurrenceSummary(rule);
+  const summary = formatRecurrenceSummary(rule).replace("Weekly · ", "");
   if (startDate > today) return `${summary} · starts ${shortDay.format(utc(startDate))}`;
   if (rule.endDate) return `${summary} · ${rule.endDate < today ? "ended" : "until"} ${shortDay.format(utc(rule.endDate))}`;
   return summary;
@@ -38,10 +38,10 @@ export function HabitsView({ habits, today, weekStart }: { habits: HabitWithDays
   const router = useRouter();
   const [picked, setPicked] = useState<string | null>(null);
   const [form, setForm] = useState<{ habit?: HabitWithDays } | null>(null);
-  const [actionError, setActionError] = useState("");
+  const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const { confirm, confirmation } = useConfirmation();
   const saved = useMemo(() => new Set(habits.flatMap((h) => h.doneDates.map((d) => tickKey(h.id, d)))), [habits]);
-  const { isDone, setDone, error: tickError } = useHabitTicks(saved);
+  const { isDone, setDone, errors: tickErrors } = useHabitTicks(saved);
   const lastDays = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
 
   // Only the last 7 days can be ticked here, so overlay those on the saved history.
@@ -49,63 +49,70 @@ export function HabitsView({ habits, today, weekStart }: { habits: HabitWithDays
   const active = shown.filter((h) => !h.archivedAt);
   const selected = active.find((h) => h.id === picked) ?? null;
 
-  async function change(work: () => Promise<{ response: Response }>, message: string) {
-    setActionError("");
+  async function change(h: HabitWithDays, work: () => Promise<{ response: Response }>, message: string) {
+    setActionErrors((all) => ({ ...all, [h.id]: "" }));
     try {
       const { response } = await work();
       notifyMutation(response, () => router.refresh(), { message });
       router.refresh();
-    } catch (failure) { setActionError(failure instanceof Error ? failure.message : "Could not connect. Try again."); }
+    } catch (failure) {
+      const text = failure instanceof Error ? failure.message : "Could not connect. Try again.";
+      setActionErrors((all) => ({ ...all, [h.id]: text }));
+    }
   }
 
-  const archive = (h: HabitWithDays) => change(() => request(`/api/habits/${h.id}`, {
+  const archive = (h: HabitWithDays) => change(h, () => request(`/api/habits/${h.id}`, {
     method: "PATCH", body: { archived: true, expectedRevision: h.revision, mutationId: crypto.randomUUID() },
   }), "Habit archived.");
 
   async function remove(h: HabitWithDays) {
     if (!await confirm({ title: "Delete habit?", action: "Delete", description: `"${h.name}" and its history will be deleted. You can undo this from the toast.` })) return;
-    await change(async () => {
+    await change(h, async () => {
       const preview = (await request(`/api/habits/${h.id}/deletion`)).result as DeletionPreview;
       return request(`/api/habits/${h.id}/deletion`, { method: "POST", body: { ...preview, mutationId: crypto.randomUUID() } });
     }, "Habit deleted.");
   }
 
-  const error = actionError || tickError;
+  const streakOf = (h: HabitWithDays) => habitStreaks([h], today).current;
+  const newHabit = <Button id="new-habit" onClick={() => setForm({})}><Plus size={17} aria-hidden="true" />New habit</Button>;
   return <div className="page">
-    <header className="page-heading"><h1>Habits</h1>
-      <Button onClick={() => setForm({})}><Plus size={17} aria-hidden="true" />New habit</Button></header>
-    {habits.length > 0 && <HabitTracker habits={selected ? [selected] : shown} options={active} selectedId={selected?.id ?? null}
-      onSelect={setPicked} today={today} weekStart={weekStart} />}
-    <section className={habits.length > 0 ? "habit-list-section" : undefined} aria-labelledby="habit-list-heading">
-      <h2 id="habit-list-heading" className={active.length > 0 ? undefined : "sr-only"}>Your habits</h2>
-      {error && <p role="alert" className="error-message text-sm">{error}</p>}
-      {active.length === 0 ? <p className="muted">Add a habit to start tracking it.</p> : <ul className="habit-list">
-        {active.map((h) => <li key={h.id} className="habit-row" data-habit={h.id}>
-          <div className="habit-row-main">
-            <button type="button" className="habit-name" aria-pressed={selected?.id === h.id} title="Show in tracker"
-              onClick={() => setPicked(selected?.id === h.id ? null : h.id)}>{h.name}</button>
-            <span className="today-meta">{scheduleLabel(h, today)}</span>
-          </div>
-          <span className="habit-row-streak">Streak <strong>{habitStreaks([h], today).current}</strong></span>
-          <div className="habit-week" role="group" aria-label={`${h.name}, last 7 days`}>
-            {lastDays.map((date) => {
-              const letter = WEEKDAY_LETTERS[weekdayOf(date)], label = `${longDay.format(utc(date))}${date === today ? ", today" : ""}`;
-              if (!isHabitDue(h.schedule, date)) return <span key={date} className="habit-day is-off" title={`${label}: not scheduled`} aria-hidden="true">{letter}</span>;
-              const done = isDone(h.id, date);
-              return <button key={date} type="button" role="checkbox" aria-checked={done} aria-label={label} title={label}
-                className="habit-day" data-today={date === today || undefined} onClick={() => setDone(h.id, date, !done)}>
-                <span aria-hidden="true">{done ? <Check size={14} /> : letter}</span></button>;
-            })}
-          </div>
-          <div className="habit-row-menu"><MoreMenu label={`Actions for ${h.name}`} entries={[
-            { label: "Edit", icon: <Pencil size={15} aria-hidden="true" />, onSelect: () => setForm({ habit: h }) },
-            { label: "Archive", icon: <Archive size={15} aria-hidden="true" />, onSelect: () => void archive(h) },
-            "separator",
-            { label: "Delete", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(h) },
-          ]} /></div>
-        </li>)}
-      </ul>}
-    </section>
+    <header className="page-heading"><h1>Habits</h1>{active.length > 0 && newHabit}</header>
+    {active.length === 0 ? <div className="today-empty"><p>{habits.length ? "No active habits" : "Add your first habit"}</p>{newHabit}</div> : <>
+      <HabitTracker habits={selected ? [selected] : shown} options={active} selectedId={selected?.id ?? null}
+        onSelect={setPicked} today={today} weekStart={weekStart} />
+      <h2 className="sr-only">Your habits</h2>
+      <ul className="habit-list">
+        {active.map((h) => {
+          const error = actionErrors[h.id] || tickErrors[h.id], isSelected = selected?.id === h.id;
+          return <li key={h.id} className="habit-row" data-habit={h.id}>
+            <div className="habit-row-main">
+              <button type="button" className="habit-name" aria-haspopup="dialog" onClick={() => setForm({ habit: h })}>{h.name}</button>
+              <span className="today-meta">{scheduleLabel(h, today)}</span>
+            </div>
+            <div className="habit-week" role="group" aria-label={`${h.name}, last 7 days`}>
+              {lastDays.map((date) => {
+                const label = `${longDay.format(utc(date))}${date === today ? ", today" : ""}`;
+                const letter = <span className="habit-day-letter" aria-hidden="true">{WEEKDAY_LETTERS[weekdayOf(date)]}</span>;
+                const day = { className: "habit-day", "data-today": date === today || undefined };
+                if (!isHabitDue(h.schedule, date)) return <span key={date} {...day} title={`${label}: not scheduled`} aria-hidden="true">{letter}<span className="habit-day-off" /></span>;
+                const done = isDone(h.id, date);
+                return <button key={date} type="button" role="checkbox" aria-checked={done} aria-label={label} title={label} {...day}
+                  onClick={() => setDone(h.id, date, !done)}>{letter}<span className="habit-day-mark" aria-hidden="true"><Check size={14} /></span></button>;
+              })}
+            </div>
+            <button type="button" className="habit-row-streak" aria-pressed={isSelected} aria-label={`${h.name}: ${streakOf(h)} in a row`} title="Show in tracker"
+              onClick={() => setPicked(isSelected ? null : h.id)}><strong>{streakOf(h)}</strong> in a row</button>
+            <div className="habit-row-menu"><MoreMenu label={`Actions for ${h.name}`} entries={[
+              { label: "Edit", icon: <Pencil size={15} aria-hidden="true" />, onSelect: () => setForm({ habit: h }) },
+              { label: "Archive", icon: <Archive size={15} aria-hidden="true" />, onSelect: () => void archive(h) },
+              "separator",
+              { label: "Delete", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(h) },
+            ]} /></div>
+            {error && <p role="alert" className="error-message text-sm habit-row-error">{error}</p>}
+          </li>;
+        })}
+      </ul>
+    </>}
     {form && <HabitForm key={form.habit?.id ?? "new"} habit={form.habit} today={today} onClose={() => setForm(null)} />}
     {confirmation}
   </div>;

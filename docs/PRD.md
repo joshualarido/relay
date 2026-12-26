@@ -52,7 +52,7 @@ Today is **one timeline of the day**, not a dashboard of sections. The timeline 
 - **Catch-up line (only when needed):** one line above the timeline, e.g. "2 overdue · Review". Clicking it expands the overdue tasks in place, each with one-tap *Today*, *Tomorrow* or *Pick date* actions. It never takes over the page.
 - **Timeline:** today's events and scheduled task blocks in time order, with a live **now line** running through them. Tasks *due* today but not scheduled sit in a short "Due today, unscheduled" group at the top, with a one-tap *Schedule* action that opens Schedule mode (§3.3).
 - **Urgency comes from time:** the now line, the countdown to the next item, and "time left today". It doesn't come from more sections or red badges.
-- **Habits:** habits due today sit under their own "Habits" subheading below "Tasks" in the same column. One tap ticks or unticks. An empty group hides its subheading. A day with only habits is not empty.
+- **Habits:** habits due today sit under their own "Habits" subheading below "Tasks" in the same column. One tap ticks or unticks, and a streak of 2 or more shows on the right. An empty group hides its subheading. A day with only habits is not empty.
 - **Day clear:** when everything today is done, habits included, the timeline is replaced by a calm "Day clear" state with a small completion moment (§6).
 
 Not on Today: coming up and future deadlines (they live on the Calendar) and loose tasks (they live on Projects, under "No project").
@@ -107,9 +107,9 @@ One screen, two panes. The task board is the hero element.
 ### 3.4 Habits
 One tracker, one list. No stat cards.
 
-- **Tracker:** a contribution grid of the past year with current and best streak, for all habits or one selected habit. Shade is the share of that day's due habits that were done. Days with nothing due look different from missed days.
+- **Tracker:** the current streak as one large number with the best streak under it, over a contribution grid of the past year (weeks as columns, weekdays as rows), for all habits or one selected habit. Narrow screens show the recent weeks that fit. Shade is the share of that day's due habits that were kept. Days with nothing due look different from missed days.
 - **Streaks:** scheduled days done in a row (for all habits: days where every due habit was done). Unscheduled days don't break a streak, and today doesn't until it is over.
-- **List:** each habit shows its schedule, current streak and the last 7 days, where scheduled days can be ticked or corrected. Create, edit, archive and delete, with Undo.
+- **List:** each habit shows its schedule, current streak and the last 7 days, where scheduled days can be ticked or corrected. Its name opens the detail sheet, also used to create; its streak filters the tracker. Create, edit, archive and delete, with Undo.
 - **History is kept:** a schedule change applies from that day on and never rewrites past days. It can be undone only on the day it was made. Archived days never count as missed.
 - Habits never roll over, never show as overdue, and don't affect capacity, "Next up", focus projects or Momentum.
 

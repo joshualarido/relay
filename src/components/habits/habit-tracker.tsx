@@ -1,33 +1,54 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { habitDayLevel, habitDays, habitStreaks, trackerStart, type HabitDay, type HabitWithDays } from "@/lib/habits";
 import { useContributionTip } from "../contribution-tip";
 
+const WEEKS = 53;
+// Match .habit-grid in globals.css: the weekday label column, the gap and the smallest readable cell.
+const LABEL_WIDTH = 28, GAP = 3, CELL_MIN = 13;
+const LABELLED_WEEKDAYS: Record<number, string> = { 1: "Mon", 3: "Wed", 5: "Fri" };
+
 const utc = (date: string) => new Date(`${date}T12:00:00Z`);
-const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const monthFormat = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
 const longMonthFormat = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
 function tipText({ date, due, done }: HabitDay, single: boolean, today: string) {
-  const when = dayFormat.format(utc(date));
-  if (due === 0) return `Nothing due on ${when}`;
-  if (!single) return `${done} of ${due} done on ${when}`;
-  return `${done ? "Done" : date === today ? "Not done yet" : "Missed"} on ${when}`;
+  const when = dayFormat.format(utc(date)).replace(",", "");
+  if (due === 0) return `Nothing due, ${when}`;
+  if (!single) return `${done} of ${due} habit${due === 1 ? "" : "s"}, ${when}`;
+  return `${done ? "Kept" : date === today ? "Not kept yet" : "Missed"}, ${when}`;
 }
 
-/** Month names over the column where each month starts, skipping any without room before the next one or the edge. */
+/** Month names over the week where each month starts, skipping any without room before the next one or the edge. */
 function monthLabels(days: HabitDay[]) {
-  const columns = Math.ceil(days.length / 7);
-  const labels: { column: number; text: string }[] = [];
+  const weeks = Math.ceil(days.length / 7);
+  const labels: { week: number; text: string }[] = [];
   for (let i = 0; i < days.length; i += 7) {
     const text = monthFormat.format(utc(days[i].date));
-    if (labels.at(-1)?.text !== text) labels.push({ column: i / 7 + 1, text });
+    if (labels.at(-1)?.text !== text) labels.push({ week: i / 7, text });
   }
-  return labels.filter((label, i) => (labels[i + 1]?.column ?? columns + 1) - label.column >= 3);
+  return labels.filter((label, i) => (labels[i + 1]?.week ?? weeks) - label.week >= 3);
 }
 
-/** The past year as a contribution grid (weeks as columns) with current and best streak. */
+/** How many recent weeks fit the element at a readable cell size. The server renders all of them, clipped to the newest. */
+function useWeeksThatFit() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [weeks, setWeeks] = useState(WEEKS);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setWeeks(Math.max(1, Math.min(WEEKS, Math.floor((el.clientWidth - LABEL_WIDTH) / (CELL_MIN + GAP)))));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, weeks };
+}
+
+/** Current and best streak over a contribution grid: weeks as columns, weekdays as rows. */
 export function HabitTracker({ habits, options, selectedId, onSelect, today, weekStart }: {
   /** Habits counted in the grid: all of them, archived ones included, or just the selected one. */
   habits: HabitWithDays[];
@@ -37,13 +58,12 @@ export function HabitTracker({ habits, options, selectedId, onSelect, today, wee
   today: string;
   weekStart: number;
 }) {
-  const { tipHandlers, tipElement, hideTip } = useContributionTip();
-  const scroller = useRef<HTMLDivElement>(null);
+  const { tipHandlers, tipElement } = useContributionTip();
+  const { ref, weeks } = useWeeksThatFit();
   const days = useMemo(() => habitDays(habits, trackerStart(today, weekStart), today), [habits, today, weekStart]);
   const streaks = useMemo(() => habitStreaks(habits, today), [habits, today]);
   const single = selectedId !== null;
-  // Narrow screens scroll the grid sideways; start at the most recent weeks.
-  useLayoutEffect(() => { if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth; }, []);
+  const visible = days.slice((WEEKS - weeks) * 7);
 
   const months = new Map<string, { due: number; done: number }>();
   let due = 0, done = 0;
@@ -56,30 +76,32 @@ export function HabitTracker({ habits, options, selectedId, onSelect, today, wee
 
   return <section className="habit-tracker" aria-label="Tracker">
     <div className="habit-tracker-head">
+      <div>
+        <p className="habit-streak"><strong>{streaks.current}</strong> {single ? "in a row" : "day streak"}</p>
+        <p className="habit-best">Best {streaks.best}</p>
+      </div>
       <select aria-label="Show in tracker" value={selectedId ?? ""} onChange={(e) => onSelect(e.target.value || null)}>
         <option value="">All habits</option>
         {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </select>
-      <dl className="habit-streaks">
-        <div><dt>Current streak</dt><dd>{streaks.current}</dd></div>
-        <div><dt>Best streak</dt><dd>{streaks.best}</dd></div>
-      </dl>
     </div>
-    <div className="habit-grid-scroll" ref={scroller} onScroll={hideTip}>
-      <div className="habit-grid" role="img" aria-label={`Past year: ${done} of ${due} due done.`} {...tipHandlers}>
-        {monthLabels(days).map((m) => <span key={m.column} className="habit-grid-month" style={{ gridColumn: `${m.column} / span 3` }}>{m.text}</span>)}
-        {days.map((d, i) => <span key={d.date} className="contribution-cell" data-level={habitDayLevel(d) ?? "none"} data-date={d.date}
+    <div className="habit-grid-fit" ref={ref}>
+      <div className="habit-grid" role="img" aria-label={`Past year: ${done} of ${due} kept.`} {...tipHandlers}
+        style={{ gridTemplateColumns: `${LABEL_WIDTH - GAP}px repeat(${weeks}, minmax(${CELL_MIN}px, 1fr))` }}>
+        {monthLabels(visible).map((m) => <span key={m.week} className="habit-grid-label" style={{ gridColumn: `${m.week + 2} / span 3`, gridRow: 1 }}>{m.text}</span>)}
+        {Array.from({ length: 7 }, (_, row) => LABELLED_WEEKDAYS[(weekStart + row) % 7] &&
+          <span key={row} className="habit-grid-label is-weekday" style={{ gridColumn: 1, gridRow: row + 2 }}>{LABELLED_WEEKDAYS[(weekStart + row) % 7]}</span>)}
+        {visible.map((d, i) => <span key={d.date} className="contribution-cell" data-level={habitDayLevel(d) ?? "none"} data-date={d.date}
           data-today={d.date === today || undefined} data-tip={tipText(d, single, today)}
-          style={{ gridColumn: Math.floor(i / 7) + 1, gridRow: (i % 7) + 2 }} />)}
+          style={{ gridColumn: Math.floor(i / 7) + 2, gridRow: (i % 7) + 2 }} />)}
       </div>
     </div>
     <ul className="sr-only" aria-label="Past year by month">
-      {[...months].map(([month, m]) => <li key={month}>{longMonthFormat.format(utc(`${month}-01`))}: {m.done} of {m.due} done</li>)}
+      {[...months].map(([month, m]) => <li key={month}>{longMonthFormat.format(utc(`${month}-01`))}: {m.done} of {m.due} kept</li>)}
     </ul>
-    <div className="contribution-legend habit-legend" aria-hidden="true">
-      <span className="contribution-cell" data-level="none" /><span className="habit-legend-gap">Nothing due</span>
-      <span>Missed</span>{(single ? [0, 4] : [0, 1, 2, 3, 4]).map((l) => <span key={l} className="contribution-cell" data-level={l} />)}<span>{single ? "Done" : "All done"}</span>
-    </div>
+    {!single && <div className="contribution-legend habit-legend" aria-hidden="true">
+      <span>Less</span>{[0, 1, 2, 3, 4].map((l) => <span key={l} className="contribution-cell" data-level={l} />)}<span>More</span>
+    </div>}
     {tipElement}
   </section>;
 }

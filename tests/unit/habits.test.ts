@@ -94,8 +94,8 @@ describe("streaks and shading", () => {
     expect(habitStreaks([habit(start("2027-01-01", daily))], "2026-12-25")).toEqual({ current: 0, best: 0 });
   });
 
-  it("separates nothing due from missed, and full from partial", () => {
-    expect([[0, 0], [2, 0], [8, 1], [2, 1], [10, 9], [3, 3]].map(([due, done]) => habitDayLevel({ due, done }))).toEqual([null, 0, 1, 2, 3, 4]);
+  it("shades by thirds, keeping nothing due apart from missed and full apart from partial", () => {
+    expect([[0, 0], [2, 0], [3, 1], [2, 1], [3, 2], [10, 7], [3, 3]].map(([due, done]) => habitDayLevel({ due, done }))).toEqual([null, 0, 1, 2, 2, 3, 4]);
   });
 
   it("starts the tracker on a week boundary a year back", () => {

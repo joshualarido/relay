@@ -17,5 +17,5 @@ export function useContributionTip() {
     onPointerLeave: hideTip,
   };
   const tipElement = tip && <div className="contribution-tip" role="tooltip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>;
-  return { tipHandlers, tipElement, hideTip };
+  return { tipHandlers, tipElement };
 }

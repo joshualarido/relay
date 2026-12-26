@@ -135,11 +135,12 @@ export function habitStreaks(habits: readonly Pick<HabitWithDays, "schedule" | "
   return { current: run, best };
 }
 
-/** Grid shade: null when nothing was due, 0 when everything was missed, 1–4 by share done (4 = all of it). */
+/** Grid shade: null when nothing was due, 0 when none was kept, then up to a third, up to two thirds, under all, and 4 for all. */
 export function habitDayLevel({ due, done }: Pick<HabitDay, "due" | "done">): null | 0 | 1 | 2 | 3 | 4 {
   if (due === 0) return null;
   if (done === 0) return 0;
-  return done >= due ? 4 : (Math.min(3, Math.ceil((done / due) * 4)) as 1 | 2 | 3);
+  if (done >= due) return 4;
+  return done * 3 <= due ? 1 : done * 3 <= due * 2 ? 2 : 3;
 }
 
 /** First day of the tracker: the start of the week 52 weeks before this one, so columns are whole weeks. */

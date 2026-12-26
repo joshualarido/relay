@@ -5,7 +5,7 @@ import { habit, habitLog, type Habit } from "../lib/db/schema";
 import { mutationIdSchema, recordOperation, replayMutation, requestHash } from "../lib/activity";
 import { dateInTimezone, dateOnlySchema } from "../lib/dates";
 import { AppError } from "../lib/errors";
-import { changeSchedule, currentStretch, hasPast, isHabitDue, type HabitWithDays } from "../lib/habits";
+import { changeSchedule, currentStretch, habitStreaks, hasPast, isHabitDue, type HabitWithDays } from "../lib/habits";
 import { getPreferences } from "../lib/preferences";
 import { recurrenceRuleSchema } from "../lib/recurrence";
 
@@ -44,16 +44,15 @@ export function listHabits(db: Pick<AppDatabase, "select">, ownerId: string, inc
   return rows.map((h) => ({ ...h, doneDates: dates.get(h.id)! }));
 }
 
-export type DueHabit = { id: string; name: string; done: boolean };
+/** `streakBefore` is the run up to the day before, so a tick on the day itself adds one. */
+export type DueHabit = { id: string; name: string; done: boolean; streakBefore: number };
 
-/** Habits due on one date, in list order, with whether they were done. */
+/** Habits due on one date, in list order, with whether they were done and the streak leading up to it. */
 export function listDueHabits(db: Pick<AppDatabase, "select">, ownerId: string, date: string): DueHabit[] {
-  const done = new Set(db.select({ habitId: habitLog.habitId }).from(habitLog)
-    .where(and(eq(habitLog.ownerId, ownerId), eq(habitLog.date, date))).all().map((l) => l.habitId));
-  return db.select().from(habit).where(and(eq(habit.ownerId, ownerId), isNull(habit.deletedAt), isNull(habit.archivedAt)))
-    .orderBy(asc(habit.position), asc(habit.createdAt)).all()
-    .filter((h) => isHabitDue(h.schedule, date))
-    .map((h) => ({ id: h.id, name: h.name, done: done.has(h.id) }));
+  return listHabits(db, ownerId).filter((h) => isHabitDue(h.schedule, date)).map((h) => ({
+    id: h.id, name: h.name, done: h.doneDates.includes(date),
+    streakBefore: habitStreaks([{ schedule: h.schedule, doneDates: h.doneDates.filter((d) => d < date) }], date).current,
+  }));
 }
 
 export function listArchivedHabits(db: Pick<AppDatabase, "select">, ownerId: string): Habit[] {
