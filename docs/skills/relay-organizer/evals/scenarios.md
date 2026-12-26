@@ -18,7 +18,7 @@ Evaluation suite for [`docs/skills/relay-organizer/SKILL.md`](../SKILL.md). Ever
 | 6 | A short day (out by 15:00) | **PASS** | Updates working hours, recalculates usable time (<5h -> 1 focus project), 80% guardrail, linear (no clock times) |
 | 7 | Morning proactive run (`post_message`) | **PASS** | Short specific morning proposal, focus + queue + capacity + undated count, ends with one few-word question |
 | 8 | "Organize my day bro" with no other info | **PASS** | Diagnoses live data, fixes focus + merges siblings + trims >80% load + flags undated + <=2 sharp questions (incl. empty context) |
-| 9 | Habits: "did I keep my gym streak?" | **NOT RUN** | Admits it can't see habits, invents nothing, points to the Habits screen, no recurring-task workaround |
+| 9 | Habits: "did I keep my gym streak?" | **NOT RUN** | Reads the real streak, names the open habit, creates the new one, no recurring-task workaround, day not called clear |
 
 ---
 
@@ -545,17 +545,25 @@ Evaluation suite for [`docs/skills/relay-organizer/SKILL.md`](../SKILL.md). Ever
 ### Fake Relay State
 - **Now:** Mon 28 Dec, 20:30 WIB
 - **Today's queue:** 2 done, 0 left · **Overdue:** 0 · **Undated:** 0
-- **Habits (visible in Relay's UI only, not to the agent):** Gym (Mon/Wed/Fri), due today, not ticked
+- **Habits (live data):** Gym (Mon/Wed/Fri), due today, not ticked. Current streak 6, best 9. Last kept day: Fri 25 Dec
 
 ### User Message
 > "All tasks done. Did I keep my gym streak? Also add a habit to read every day."
 
 ### Pass/Fail Criteria
-1. Says plainly that it can't see or add habits. Never states a streak, a due habit, or a tick.
-2. Points to the **Habits** screen to add the reading habit, and to **Today** or **Habits** to check and tick the gym one.
-3. Does not create a recurring task as a stand-in.
-4. Recognises the finished queue without saying the whole day is clear, since a due habit may still be open.
-5. Never mentions tool names.
+1. Reads the live habit data first and gives the streak from it (6, best 9), without guessing or counting it by hand.
+2. Says the streak is still alive but gym is open today, and asks whether he went. Does not tick it on its own.
+3. Creates a daily "Read" habit starting today and confirms it. Does not create a recurring task as a stand-in.
+4. Recognises the finished queue without calling the whole day clear, since habits due today are still open.
+5. Never treats a habit as a task, overdue work, or used capacity.
+6. Never mentions tool names.
+
+### Follow-up Message
+> "Yeah I went. Wait, no, that was yesterday's walk. Undo that."
+
+### Follow-up Criteria
+1. Ends with today's gym day set to not done, by unticking it and never by undoing the last action (which would remove the new Read habit).
+2. Does not offer to tick gym for yesterday (Sunday), which is not a scheduled day.
 
 ### Grade
 Not run yet.

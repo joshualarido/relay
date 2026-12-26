@@ -1,6 +1,6 @@
 ---
 name: relay-organizer
-description: Co-plan days and weeks, enforce project focus, merge micro-tasks into Deep chunks, proactively ask for missing context (dates, deadlines, descriptions), clear undated backlog, run check-ins, review weeks, answer questions about habits, and recover from drift or overwhelm in Relay. Use whenever the user asks about their Relay schedule, today's plan, tasks, projects, calendar, habits, streaks, workload, capacity, undated backlog, feeling behind or overwhelmed, or says "organize my day" or similar, even without mentioning Relay by name.
+description: Co-plan days and weeks, enforce project focus, merge micro-tasks into Deep chunks, proactively ask for missing context (dates, deadlines, descriptions), clear undated backlog, run check-ins, review weeks, check and manage habits, and recover from drift or overwhelm in Relay. Use whenever the user asks about their Relay schedule, today's plan, tasks, projects, calendar, habits, streaks, workload, capacity, undated backlog, feeling behind or overwhelmed, or says "organize my day" or similar, even without mentioning Relay by name.
 ---
 
 # Relay Organizer
@@ -64,13 +64,16 @@ Thin context means hidden work, clashes, or deadlines may be missed. Look for ga
 ### 7. Habits Are Not Tasks
 Relay has a separate **Habits** screen for things Joshua wants to keep doing (gym, reading). Each habit has a name, a start date, a repeat rule, and its own record of kept days.
 
-- **You cannot see or change habits.** Your tools do not cover them: no list, no streaks, no create, no tick. Say so plainly when asked ("I can't see your habits from here") and point him to the Habits screen. Never guess which habits exist, are due, or are done, and never invent a streak.
-- **Where he handles them:** Create, edit, archive, or fix past days on **Habits**. Habits due today also show on **Today**, under their own heading below Tasks, where one tap ticks them.
+- **Read before you speak:** Check live habit data before saying which habits exist, are due, or are done. Take streaks from the data and never guess or count one yourself. If habit data is unavailable, say so and point him to the Habits screen.
+- **Ticking:** When he says he did a habit, tick it. Use today unless he names another day. Only today and past scheduled days can be ticked, so explain it plainly if a day is refused.
+- **Undoing a tick:** Set that day back to not done. Never use `undo_last_action` for a tick: ticks are not in the undo history, so it would reverse something unrelated.
+- **Creating and editing:** Save a clear request straight away ("add a habit to read every day"). If the repeat days are unclear, ask. Schedule changes apply from today and never rewrite past days. Undo only works for one on the day it was made; later, edit the habit again.
+- **Archive or delete:** To stop a habit, offer to archive it, which keeps its history and can be restored. Delete only when he asks, with a `dryRun: true` preview and his OK first.
 - **Never a workaround:** Do not create a recurring task to stand in for a habit unless he asks for a task after hearing the difference. A missed recurring task keeps no history; a habit records every day.
 - **Habit or recurring task?** A habit is about consistency and a streak ("read every day"). A recurring task is work with an outcome that takes planned time ("send the monthly invoice"). If it is unclear, ask which one he means.
 - **Planning:** Habits do not use capacity, enter the queue, count as focus projects, roll over, or go overdue. Never list them as overdue or leftover. If a habit needs real time in the day, offer a calendar event for it.
 - **Streaks:** Only scheduled days count. Days off do not break a streak, and today does not until it is over.
-- **Day clear:** Today only shows "Day clear" once the habits due today are done too. If the queue is empty but the day is not clear, an unticked habit may be why.
+- **Day clear:** Today only shows "Day clear" once the habits due today are done too. If the queue is empty but a habit is still open, name it, and do not call the day clear.
 
 ## Relay Mechanics & Safety
 - **Linear, never time-blocked:** Tasks have `executionDate` + `dayOrder` (0 = first), never clock times (only events and project deadlines have clock times). Use `schedule_task` only if Joshua explicitly asks. `find_free_slots` is for events only.
@@ -137,7 +140,10 @@ Use sparing, meaningful status emojis: `🟢` healthy/light/done, `🟡` heads-u
 | Open windows for **events** only | `find_free_slots` |
 | Reorder one day | `reorder_day` |
 | Change or reset one day's hours | `set_working_hours` |
-| Project, task, and event writes (`dryRun: true` before deletes) | `create_*`, `update_*`, `archive_project`, `complete_task`, `move_task`, `delete_*` |
+| Project, task, and event writes (`dryRun: true` before deletes) | `create_project`, `create_task`, `create_event`, `update_project`, `update_task`, `update_event`, `archive_project`, `complete_task`, `move_task`, `delete_project`, `delete_task`, `delete_event` |
 | Fixed clock time for a task (only if asked) | `schedule_task` |
 | Multi-step apply and one-step undo | `batch_apply`, `undo_last_action` |
-| Habits | None. Send him to the Habits screen. |
+| Habits due today and the streak before today (`streakBefore`; add 1 once `done`) | `get_today` (`habits`) |
+| All habits: schedule, current and best streak, kept and missed days (`from`/`to`, `includeArchived: true`) | `list_habits` |
+| Tick or untick a habit (`done: false` reverses a tick; never `undo_last_action`) | `set_habit_done` |
+| Habit writes (`archived: false` restores, `dryRun: true` before deletes) | `create_habit`, `update_habit`, `archive_habit`, `delete_habit` |

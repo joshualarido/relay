@@ -695,7 +695,7 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
   });
 
   describe("MCP protocol server (tools/list, resources/list, tool calls, resources/read)", () => {
-    it("exposes all 25 tools and 3 resources over MCP transport and handles valid & invalid calls cleanly", async () => {
+    it("exposes all 31 tools and 3 resources over MCP transport and handles valid & invalid calls cleanly", async () => {
       const server = createRelayMcpServer({
         db: w.db,
         resolveOwnerId: () => w.alice.id,
@@ -710,13 +710,16 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
         const toolsList = await client.listTools();
         const toolNames = toolsList.tools.map((t) => t.name).sort();
         expect(toolNames).toEqual([
+          "archive_habit",
           "archive_project",
           "batch_apply",
           "complete_task",
           "create_event",
+          "create_habit",
           "create_project",
           "create_task",
           "delete_event",
+          "delete_habit",
           "delete_project",
           "delete_task",
           "find_free_slots",
@@ -724,15 +727,18 @@ describe("Relay Phase 5 — shared services and MCP layer", () => {
           "get_neglected_state",
           "get_today",
           "list_events",
+          "list_habits",
           "list_projects",
           "list_tasks",
           "move_task",
           "reorder_day",
           "schedule_task",
           "search",
+          "set_habit_done",
           "set_working_hours",
           "undo_last_action",
           "update_event",
+          "update_habit",
           "update_project",
           "update_task",
         ]);

@@ -6,6 +6,7 @@ import { orderGroupedByProject, toPlanProject, toPlanTask } from "../lib/groupin
 import { projectContext, projectContextMap } from "../lib/projectContext";
 import { clearWorkingHoursOverride, getPreferences, setWorkingHoursOverride, timezoneSchema } from "../lib/preferences";
 import {
+  archiveHabit,
   archiveProject,
   batchApply,
   batchOperationSchema,
@@ -13,12 +14,15 @@ import {
   completionPreviewSchema,
   confirmDeletion,
   createEvent,
+  createHabit,
   createProject,
   createTask,
   deletionPreviewSchema,
   eventFields,
   findFreeSlots,
   getEvent,
+  getHabit,
+  getHabitsOverview,
   getNeglectedState,
   getDayPlans,
   getProject,
@@ -27,6 +31,8 @@ import {
   listTasks,
   reorderDayTasks,
   getTodayContext,
+  habitFields,
+  habitToday,
   listEventsWithOptions,
   listProjectsWithOptions,
   listTasksWithOptions,
@@ -37,11 +43,13 @@ import {
   projectStatuses,
   scheduleTask,
   searchAll,
+  setHabitDone,
   taskFields,
   taskStatuses,
   taskTypes,
   undoLastAction,
   updateEvent,
+  updateHabit,
   updateProject,
   updateTask,
 } from "../services";
@@ -293,6 +301,50 @@ export const setWorkingHoursInputSchema = z.object({
   enabled: z.boolean().optional().describe("False marks the day off (no usable time). Default true."),
   start: z.string().regex(/^\d{2}:\d{2}$/).optional().describe("Window start HH:MM (local)."),
   end: z.string().regex(/^\d{2}:\d{2}$/).optional().describe("Window end HH:MM (local)."),
+}).strict();
+
+const habitRuleHelp = "Repeat rule, e.g. {frequency:'daily', interval:1}, {frequency:'weekdays', interval:1}, {frequency:'weekly', interval:1, weekdays:[1,3,5]} (0 = Sunday), {frequency:'monthly', interval:1} (always on the start date's day; dayOfMonth is ignored) or {frequency:'custom', interval:2, unit:'weeks'}. Optional endDate (YYYY-MM-DD).";
+
+export const listHabitsInputSchema = z.object({
+  includeArchived: z.boolean().optional().describe("Include archived habits (archivedAt set) alongside active ones."),
+  from: dateOnlySchema.optional().describe("First day of keptDays / missedDays (YYYY-MM-DD). Defaults to 14 days ending at `to`; the range is 366 days at most."),
+  to: dateOnlySchema.optional().describe("Last day of keptDays / missedDays, inclusive. Defaults to today; later dates are cut to today."),
+}).strict();
+
+export const createHabitInputSchema = z.object({
+  name: habitFields.name.describe("Habit name (saved literally)."),
+  startDate: habitFields.startDate.optional().describe("First day of the schedule (YYYY-MM-DD), past or future. Defaults to today."),
+  recurrenceRule: habitFields.recurrenceRule.describe(habitRuleHelp),
+  mutationId: mutationIdSchema.optional().describe("Optional UUID for idempotent retries."),
+}).strict();
+
+export const updateHabitInputSchema = z.object({
+  id: z.string().min(1).describe("Habit ID."),
+  expectedRevision: z.number().int().positive().optional().describe("Optional optimistic-concurrency revision."),
+  name: habitFields.name.optional(),
+  startDate: habitFields.startDate.optional().describe("New start date. Must be today or later once the habit has past days."),
+  recurrenceRule: habitFields.recurrenceRule.optional().describe(`${habitRuleHelp} Replaces the whole rule, so repeat endDate to keep it.`),
+  mutationId: mutationIdSchema.optional(),
+}).strict();
+
+export const archiveHabitInputSchema = z.object({
+  id: z.string().min(1).describe("Habit ID."),
+  archived: z.boolean().default(true).describe("True to archive, false to restore."),
+  expectedRevision: z.number().int().positive().optional(),
+  mutationId: mutationIdSchema.optional(),
+}).strict();
+
+export const deleteHabitInputSchema = z.object({
+  id: z.string().min(1).describe("Habit ID."),
+  dryRun: z.boolean().optional().describe("If true, return the deletion preview without deleting."),
+  preview: deletionPreviewSchema.optional(),
+  mutationId: mutationIdSchema.optional(),
+}).strict();
+
+export const setHabitDoneInputSchema = z.object({
+  id: z.string().min(1).describe("Habit ID."),
+  date: dateOnlySchema.optional().describe("The day to set (YYYY-MM-DD): today or a past scheduled day. Defaults to today in the user's timezone."),
+  done: z.boolean().default(true).describe("True to tick the day, false to untick it."),
 }).strict();
 
 export const batchApplyInputSchema = z.object({
@@ -567,6 +619,65 @@ export function createMcpHandlers(ctx: McpContext) {
         ...input,
         mutationId: input.mutationId ?? crypto.randomUUID(),
       });
+    },
+
+    // Habits
+    list_habits(rawInput: unknown = {}) {
+      const input = listHabitsInputSchema.parse(rawInput);
+      return getHabitsOverview(ctx.db, ownerId(), input);
+    },
+
+    create_habit(rawInput: unknown) {
+      const input = createHabitInputSchema.parse(rawInput);
+      const uid = ownerId();
+      return createHabit(ctx.db, uid, {
+        ...input,
+        startDate: input.startDate ?? habitToday(ctx.db, uid),
+        mutationId: input.mutationId ?? crypto.randomUUID(),
+      });
+    },
+
+    update_habit(rawInput: unknown) {
+      const { id, expectedRevision, mutationId, ...changes } = updateHabitInputSchema.parse(rawInput);
+      const uid = ownerId();
+      const rev = expectedRevision ?? getHabit(ctx.db, uid, id).revision;
+      return updateHabit(ctx.db, uid, id, rev, {
+        ...changes,
+        mutationId: mutationId ?? crypto.randomUUID(),
+      });
+    },
+
+    archive_habit(rawInput: unknown) {
+      const { id, archived, expectedRevision, mutationId } = archiveHabitInputSchema.parse(rawInput);
+      const uid = ownerId();
+      const rev = expectedRevision ?? getHabit(ctx.db, uid, id).revision;
+      return archiveHabit(ctx.db, uid, id, rev, {
+        archived,
+        mutationId: mutationId ?? crypto.randomUUID(),
+      });
+    },
+
+    delete_habit(rawInput: unknown) {
+      const { id, dryRun, preview, mutationId } = deleteHabitInputSchema.parse(rawInput);
+      const uid = ownerId();
+      if (dryRun) {
+        return { dryRun: true, preview: previewDeletion(ctx.db, uid, "habit", id) };
+      }
+      const resolvedPreview = preview ?? previewDeletion(ctx.db, uid, "habit", id);
+      if (resolvedPreview.entityType !== "habit" || resolvedPreview.id !== id) {
+        throw new AppError(400, "Deletion preview does not match this habit.");
+      }
+      const { operationId } = confirmDeletion(ctx.db, uid, {
+        ...resolvedPreview,
+        mutationId: mutationId ?? crypto.randomUUID(),
+      });
+      return { operationId, deleted: resolvedPreview.records };
+    },
+
+    set_habit_done(rawInput: unknown) {
+      const { id, date, done } = setHabitDoneInputSchema.parse(rawInput);
+      const uid = ownerId();
+      return setHabitDone(ctx.db, uid, id, { date: date ?? habitToday(ctx.db, uid), done });
     },
 
     // Batch & Safety
