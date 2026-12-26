@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Dialog } from "radix-ui";
 import { animate, useReducedMotion } from "motion/react";
 import { Star, X } from "lucide-react";
@@ -124,12 +124,12 @@ function ProjectDetails({ project }: { project: Project }) {
   </>;
 }
 
-/** Details for a task or project: a side sheet on desktop, a bottom sheet on phones. Grows out of the card that opened it. */
+/** Details for a task or project: a centred dialog. Grows out of the card that opened it. */
 export function DetailSheet() {
   const board = useBoard();
   const reduce = useReducedMotion();
   const task = board.sheetTask, project = !task && board.projectSheet ? board.selected : null;
-  // Shared-element open: start at the card's box and settle into the sheet (a FLIP on transform).
+  // Shared-element open: start at the card's box and settle into the dialog (a FLIP on transform).
   const grow = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
     const { rect: origin } = takeSheetOrigin();
@@ -140,18 +140,24 @@ export function DetailSheet() {
     animate(el, {
       transform: [`translate(${origin.left - r.left}px, ${origin.top - r.top}px) scale(${origin.width / r.width}, ${origin.height / r.height})`, "translate(0px, 0px) scale(1, 1)"],
       opacity: [0.5, 1],
-    }, { duration: 0.24, ease: [0.2, 0, 0, 1] });
+    }, { duration: 0.24, ease: [0.2, 0, 0, 1] })
+      // Back to the stylesheet, so closing shrinks from the centre like every other dialog.
+      .then(() => { el.style.transformOrigin = el.style.transform = el.style.opacity = ""; });
   }, [reduce]);
+  // Keep the last task or project on screen while the dialog closes.
+  const [kept, setKept] = useState({ task, project });
+  if ((task || project) && (kept.task !== task || kept.project !== project)) setKept({ task, project });
+  const shown = task || project ? { task, project } : kept;
   return <Dialog.Root open={Boolean(task || project)} onOpenChange={(open) => { if (!open) board.closeSheet(); }}>
     <Dialog.Portal>
-      <Dialog.Overlay className="sheet-overlay" />
-      <Dialog.Content ref={grow} className="detail-sheet" onCloseAutoFocus={(e) => {
+      <Dialog.Overlay className="dialog-overlay" />
+      <Dialog.Content ref={grow} className="detail-sheet" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }} onCloseAutoFocus={(e) => {
         e.preventDefault();
         const { focus } = takeSheetOrigin(true);
         ((focus && document.querySelector<HTMLElement>(focus)) || document.getElementById("main"))?.focus();
       }}>
         <Dialog.Close className="icon-button sheet-close" aria-label="Close details"><X size={18} aria-hidden="true" /></Dialog.Close>
-        {task ? <TaskDetails key={task.id} task={task} /> : project ? <ProjectDetails key={project.id} project={project} /> : null}
+        {shown.task ? <TaskDetails key={shown.task.id} task={shown.task} /> : shown.project ? <ProjectDetails key={shown.project.id} project={shown.project} /> : null}
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;

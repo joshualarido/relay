@@ -1,4 +1,5 @@
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import type { HabitSchedule } from "../habits";
 import type { RecurrenceRule } from "../recurrence";
 
 export const user = sqliteTable("user", {
@@ -162,6 +163,32 @@ export const event = sqliteTable("event", {
 
 export type Event = typeof event.$inferSelect;
 
+export const habit = sqliteTable("habit", {
+  id: text("id").primaryKey(),
+  ownerId: text("owner_id").notNull().references(() => user.id),
+  name: text("name").notNull(),
+  // Every schedule this habit has had, oldest first; the last entry is the current one. See lib/habits.ts.
+  schedule: text("schedule", { mode: "json" }).$type<HabitSchedule>().notNull(),
+  position: integer("position").notNull().default(0),
+  revision: integer("revision").notNull().default(1),
+  archivedAt: text("archived_at"),
+  deletedAt: text("deleted_at"),
+  deletionOperationId: text("deletion_operation_id"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => [index("habit_owner_idx").on(t.ownerId)]);
+
+export type Habit = typeof habit.$inferSelect;
+
+/** One row = this habit was done on this date. No row = not done. */
+export const habitLog = sqliteTable("habit_log", {
+  id: text("id").primaryKey(),
+  ownerId: text("owner_id").notNull().references(() => user.id),
+  habitId: text("habit_id").notNull().references(() => habit.id),
+  date: text("date").notNull(),
+  createdAt: text("created_at").notNull(),
+}, (t) => [uniqueIndex("habit_log_habit_date_idx").on(t.habitId, t.date), index("habit_log_owner_date_idx").on(t.ownerId, t.date)]);
+
 // dormant (v3): check-ins are not part of the v3 model; table kept for history.
 export const checkIn = sqliteTable("check_in", {
   id: text("id").primaryKey(),
@@ -192,7 +219,7 @@ export const dependency = sqliteTable("dependency", {
 export type CheckIn = typeof checkIn.$inferSelect;
 export type Dependency = typeof dependency.$inferSelect;
 export type Snapshot = { entityType: "project"; record: Project } | { entityType: "task"; record: Task } |
-  { entityType: "event"; record: Event } | { entityType: "check-in"; record: CheckIn } | { entityType: "dependency"; record: Dependency };
+  { entityType: "event"; record: Event } | { entityType: "habit"; record: Habit } | { entityType: "check-in"; record: CheckIn } | { entityType: "dependency"; record: Dependency };
 
 export const activity = sqliteTable("activity", {
   id: text("id").primaryKey(),

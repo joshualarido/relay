@@ -73,12 +73,13 @@ function GhostLayer({
   if (!ghost) return null;
   return (
     <>
-      {showUnscheduleZone && !ghost.landing && (
+      {showUnscheduleZone && (
         <div
           ref={zoneRef}
           className="calendar-unschedule-zone"
           data-unschedule-zone="true"
           data-active={ghost.unscheduling ? "true" : undefined}
+          data-leaving={ghost.landing ? "true" : undefined}
           role="region"
           aria-label="Drop here to unschedule"
         >

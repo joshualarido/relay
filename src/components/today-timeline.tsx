@@ -1,10 +1,12 @@
 "use client";
 
-import { Fragment, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
+import { AnimatePresence } from "motion/react";
 import { Clock, Flag, Repeat } from "lucide-react";
 import type { TodayItem } from "@/lib/today";
 import { NowLine } from "./now-line";
+import { PresenceItem } from "./presence";
 
 const tick = 30_000;
 const subscribe = (notify: () => void) => {
@@ -60,10 +62,10 @@ export function TodayTimeline({
   }
 
   return (
-    <section className="today-section" aria-labelledby="schedule-heading">
+    <AnimatePresence initial={false}>{items.length > 0 && <PresenceItem as="section" key="schedule" trailing={36} className="today-section" aria-labelledby="schedule-heading">
       <h2 id="schedule-heading">Schedule &amp; deadlines</h2>
-      <ol className="today-list timeline">
-        {items.map((item, index) => {
+      <ol className="today-list timeline"><AnimatePresence initial={false}>
+        {items.flatMap((item, index) => {
           const isDeadline = item.kind === "project-deadline";
           // Live: an event whose end has passed is crossed off without a reload.
           const past = item.done || (!isDeadline && !item.allDay && now !== null && Date.parse(item.end) <= now);
@@ -73,10 +75,9 @@ export function TodayTimeline({
             ? `/projects/${item.projectId}`
             : `/?event=${eventId}${item.occurrenceDate ? `&occurrence=${item.occurrenceDate}` : ""}`;
 
-          return (
-            <Fragment key={item.id}>
-              {index === nowAt && <NowLine label={clock.format(now!)} />}
-              <li className="today-row-wrap">
+          return [
+              index === nowAt && <NowLine key="now" label={clock.format(now!)} />,
+              <PresenceItem key={item.id} className="today-row-wrap">
                 <div
                   className={`today-row timeline-row${past ? " is-past" : ""}${isDeadline ? " is-deadline" : ""}`}
                 >
@@ -103,12 +104,11 @@ export function TodayTimeline({
                     {isDeadline && <span className="deadline-pill">Project deadline</span>}
                   </div>
                 </div>
-              </li>
-            </Fragment>
-          );
+              </PresenceItem>,
+          ];
         })}
-        {nowAt === items.length && <NowLine label={clock.format(now!)} />}
-      </ol>
-    </section>
+        {nowAt === items.length && <NowLine key="now" label={clock.format(now!)} />}
+      </AnimatePresence></ol>
+    </PresenceItem>}</AnimatePresence>
   );
 }

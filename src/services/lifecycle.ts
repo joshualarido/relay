@@ -1,17 +1,19 @@
 import { and, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "../lib/db";
-import { activity, checkIn, dependency, event, project, task, type Snapshot } from "../lib/db/schema";
+import { activity, checkIn, dependency, event, habit, habitLog, project, task, type Snapshot } from "../lib/db/schema";
 import { normalizeSnapshot } from "../lib/legacy";
 import { AppError } from "../lib/errors";
+import { dateInTimezone } from "../lib/dates";
+import { getPreferences } from "../lib/preferences";
 import { mutationIdSchema, recordOperation, replayMutation, requestHash } from "../lib/activity";
 import { assertNoCycle } from "../lib/dependencies";
 
 export const deletionPreviewSchema = z.object({
-  entityType: z.enum(["project", "task", "event"]),
+  entityType: z.enum(["project", "task", "event", "habit"]),
   id: z.string().min(1),
   records: z.array(z.object({
-    entityType: z.enum(["project", "task", "event", "check-in", "dependency"]),
+    entityType: z.enum(["project", "task", "event", "habit", "check-in", "dependency"]),
     id: z.string(),
     revision: z.number().int().positive(),
     label: z.string(),
@@ -43,6 +45,11 @@ export function previewDeletion(
       };
     }
     return { entityType, id, records: [{ entityType, id, revision: e.revision, label: e.title }] };
+  }
+  if (entityType === "habit") {
+    const h = db.select().from(habit).where(and(eq(habit.id, id), eq(habit.ownerId, ownerId), isNull(habit.deletedAt))).get();
+    if (!h) throw new AppError(404, "Habit not found.");
+    return { entityType, id, records: [{ entityType, id, revision: h.revision, label: h.name }] };
   }
   let records: DeletionPreview["records"];
   if (entityType === "task") {
@@ -98,6 +105,11 @@ export function applyDeletionInTx(
       const before = tx.select().from(event).where(and(eq(event.id, record.id), eq(event.ownerId, ownerId))).get()!;
       beforeState.push({ entityType: "event", record: before });
       afterState.push({ entityType: "event", record: tx.update(event).set(data).where(eq(event.id, record.id)).returning().get()! });
+    } else if (record.entityType === "habit") {
+      // Its ticks stay in place, so Undo brings the habit back with its history.
+      const before = tx.select().from(habit).where(and(eq(habit.id, record.id), eq(habit.ownerId, ownerId))).get()!;
+      beforeState.push({ entityType: "habit", record: before });
+      afterState.push({ entityType: "habit", record: tx.update(habit).set(data).where(eq(habit.id, record.id)).returning().get()! });
     } else if (record.entityType === "check-in") {
       const before = tx.select().from(checkIn).where(and(eq(checkIn.id, record.id), eq(checkIn.ownerId, ownerId))).get()!;
       beforeState.push({ entityType: "check-in", record: before });
@@ -129,7 +141,7 @@ export function confirmDeletion(db: AppDatabase, ownerId: string, input: unknown
   }, { behavior: "immediate" });
 }
 
-const tables = { project, task, event, "check-in": checkIn, dependency };
+const tables = { project, task, event, habit, "check-in": checkIn, dependency };
 const snapshotKey = (s: Snapshot) => `${s.entityType}:${s.record.id}`;
 const snapshotValuesEqual = (a: unknown, b: unknown) =>
   a === b || (typeof a === "object" && typeof b === "object" && a !== null && b !== null && JSON.stringify(a) === JSON.stringify(b));
@@ -160,6 +172,12 @@ function recoverOperation(db: AppDatabase, ownerId: string, operationId: string,
       }
     }
     const now = new Date().toISOString();
+    const timezone = getPreferences(tx, ownerId).timezone;
+    // A habit's schedule change may only be undone the day it was made; later it would rewrite days already lived under it.
+    if (dateInTimezone(original.createdAt, timezone) !== dateInTimezone(now, timezone) && original.beforeState.some((s) => {
+      const after = original.afterState.find((a) => snapshotKey(a) === snapshotKey(s));
+      return s.entityType === "habit" && after?.entityType === "habit" && !snapshotValuesEqual(s.record.schedule, after.record.schedule);
+    })) throw new AppError(409, "This change already applies to past days. Edit or restore the habit instead.");
     const id = crypto.randomUUID();
     const beforeKeys = new Set(original.beforeState.map(snapshotKey));
     const createdSnapshots = original.afterState.filter((s) => !beforeKeys.has(snapshotKey(s)));
@@ -176,6 +194,8 @@ function recoverOperation(db: AppDatabase, ownerId: string, operationId: string,
             tx.select({ id: checkIn.id }).from(checkIn).where(and(eq(checkIn.ownerId, ownerId), eq(checkIn.projectId, s.record.id))).all()
               .some((r) => !createdKeys.has(`check-in:${r.id}`))
           )
+        : s.entityType === "habit"
+        ? Boolean(tx.select({ id: habitLog.id }).from(habitLog).where(and(eq(habitLog.ownerId, ownerId), eq(habitLog.habitId, s.record.id))).limit(1).get())
         : s.entityType === "task" && (
             tx.select({ id: event.id }).from(event).where(and(eq(event.ownerId, ownerId), eq(event.taskId, s.record.id))).all()
               .some((r) => !createdKeys.has(`event:${r.id}`)) ||

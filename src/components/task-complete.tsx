@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import confetti from "canvas-confetti";
 import type { Task } from "@/lib/db/schema";
 import { Button } from "./ui/button";
+import { triggerDragHaptic } from "./drag-feel";
 import { notifyMutation } from "./mutation-notice";
 
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -30,6 +31,7 @@ export function TaskComplete({ task }: { task: Task }) {
     const row = button.current?.closest(".today-row");
     row?.classList.add("is-completing");
     burstFrom(button.current);
+    triggerDragHaptic();
     try {
       // Let the strike-through play before the row moves.
       const [response] = await Promise.all([

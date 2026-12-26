@@ -35,7 +35,7 @@ export function DataTransfer() {
     try { body = await file.text(); JSON.parse(body); } catch { setError("That file is not valid JSON."); return; }
     const confirmed = await confirm({
       title: "Replace your workspace?",
-      description: "Importing replaces all projects, tasks, events and preferences in this workspace with the file's contents. History is cleared. Export first if you want a backup.",
+      description: "Importing replaces all projects, tasks, events, habits and preferences in this workspace with the file's contents. History is cleared. Export first if you want a backup.",
       action: "Replace and import",
     });
     if (!confirmed) return;
@@ -44,7 +44,7 @@ export function DataTransfer() {
       const response = await fetch("/api/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not import.");
-      toast.success(`Imported ${result.projects} projects, ${result.tasks} tasks and ${result.events} events.`);
+      toast.success(`Imported ${result.projects} projects, ${result.tasks} tasks, ${result.events} events and ${result.habits} habits.`);
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not import.");

@@ -75,7 +75,7 @@ export function DurationField({
         {invalid
           ? "Enter 1–1440 minutes"
           : parsed == null
-            ? `min · type default (${formatMinutes(defaultMinutes)})`
+            ? "min (type default)"
             : `min · ${formatMinutes(parsed)}`}
       </span>
     </div>

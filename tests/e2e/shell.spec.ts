@@ -187,10 +187,10 @@ test("keyboard switches screens with a sliding transition, cached revisits and n
   await expect(current()).toHaveText("Today");
   await expect(skeleton).toHaveCount(0);
   expect(sawSkeleton).toBe(false);
-  // Ctrl+Arrow loops: Today <- Calendar and Calendar -> Today.
+  // Ctrl+Arrow loops: Today <- Habits and Habits -> Today.
   await page.keyboard.press("Control+ArrowLeft");
-  await expect(page).toHaveURL(/\/calendar$/);
-  await expect(current()).toHaveText("Calendar");
+  await expect(page).toHaveURL(/\/habits$/);
+  await expect(current()).toHaveText("Habits");
   await page.keyboard.press("Control+ArrowRight");
   await expect(page).toHaveURL(/\/$/);
   await expect(current()).toHaveText("Today");
@@ -221,11 +221,11 @@ test("keyboard switches screens with a sliding transition, cached revisits and n
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("mobile tab bar navigates the three screens and + opens Capture", async ({ page }, info) => {
+test("mobile tab bar navigates the four screens and + opens Capture", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "mobile only");
   await page.goto("/");
   const bar = page.getByRole("navigation", { name: "Workspace" });
-  for (const [name, url] of [["Projects", /\/projects$/], ["Calendar", /\/calendar$/], ["Today", /\/$/]] as const) {
+  for (const [name, url] of [["Projects", /\/projects$/], ["Calendar", /\/calendar$/], ["Habits", /\/habits$/], ["Today", /\/$/]] as const) {
     await bar.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(url);
     await expect(bar.getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");

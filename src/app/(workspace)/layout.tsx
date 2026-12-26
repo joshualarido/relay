@@ -6,6 +6,7 @@ import { ScreenTransition } from "@/components/screen-transition";
 import { MutationNotices } from "@/components/mutation-notice";
 import { getCachedEvents, getCachedPreferences, getCachedProjects, getCachedTasks } from "@/lib/request-data";
 import { WorkspaceProvider } from "@/components/workspace-store";
+import { KeyboardInset } from "@/components/keyboard-inset";
 import { SmoothScroll } from "@/components/smooth-scroll";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,6 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
     <Navigation name={session.user.name} initialCollapsed={collapsed} capture={capture}
       projects={projects.map(({ id, name }) => ({ id, name }))}>
       <main className="workspace-main" id="main" tabIndex={-1}><ScreenTransition>{children}</ScreenTransition></main>
-    </Navigation><SmoothScroll /><MutationNotices />
+    </Navigation><SmoothScroll /><KeyboardInset /><MutationNotices />
   </WorkspaceProvider>;
 }

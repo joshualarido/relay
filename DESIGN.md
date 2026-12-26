@@ -14,7 +14,7 @@ Rules:
 - **Cards only for things you can move or open.** Project and task cards on a
   board are the only cards. They are flat (raised surface, 1px hairline,
   10px corners, no shadow) and never nest.
-- **Floating layers** (menus, dialogs, side panels, toasts) are the only
+- **Floating layers** (menus, dialogs, toasts) are the only
   elements with a shadow.
 - **One accent.** Ink blue marks the current place, the primary action and
   focus. Everything else is neutral. Category colours (project deadline, task
@@ -64,12 +64,16 @@ Sentence case everywhere. No all-caps labels.
 - Pages fill the width beside the sidebar with 40px desktop, 24px tablet and
   16px mobile padding. Prose is capped at about 70ch.
 - The sidebar shares the canvas colour, separated by one hairline. Navigation
-  is Today, Projects and Calendar; the active item gets a subtle fill and the
+  is Today, Projects, Calendar and Habits; the active item gets a subtle fill and the
   accent icon.
 - Boards: columns are unboxed (heading row plus a list); cards sit on the
   canvas.
 - Calendar: hairline grid, today marked with a subtle fill, items rendered as
   tinted chips with a colour mark and an icon.
+- Habits: the list comes first, with today as the heaviest mark. Kept days join
+  into a tinted chain (a band for days in a row, a line across days with nothing
+  due); solid accent is only for today. The year grid sits under the list.
+  Tasks have square checkboxes and habits have round ones.
 
 ## Components and states
 
@@ -78,8 +82,15 @@ Sentence case everywhere. No all-caps labels.
 - Buttons: primary (accent fill), outline (control boundary), ghost (text
   only), destructive (danger text and boundary).
 - Inputs: canvas fill, control boundary, 2px accent focus ring.
+- Controls answer a press by shrinking slightly. A selected segment slides to its
+  new place, and is lighter than its track in both themes.
+- Phones: tapping anywhere on a Today row opens it, small controls take a 40px
+  tap, fields use 16px text so iOS does not zoom, dialogs centre above the
+  keyboard, and rows drag by long press with no grip shown.
 - Visible focus everywhere (2px accent outline, 2px offset).
 - Dialogs and menus: raised surface, hairline, soft shadow, Escape closes.
+- Every modal is centred, on desktop and phones. No side or bottom sheets. Menus and
+  popovers stay attached to the control that opened them.
 - Routine success and Undo are non-blocking notifications; failures are
   inline errors next to the input.
 - Empty states are one line naming the next action.
@@ -88,6 +99,11 @@ Sentence case everywhere. No all-caps labels.
 
 Only in answer to an action (open, close, complete, drag), 150-200ms
 ease-out. No page-load choreography. Reduced motion turns it off.
+
+Whatever animates in also animates out, slightly faster: dialogs, menus,
+popovers, floating panels, collapsible sections, screens and list rows. Closing
+content keeps its text until it has gone. Use `components/presence.tsx` for
+sections and rows.
 
 ## Review
 

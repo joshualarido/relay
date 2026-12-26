@@ -16,7 +16,7 @@ describe("workspace export and import", () => {
     const file = JSON.parse(JSON.stringify(exportWorkspace(source.db, source.alice.id)));
 
     createTask(target.db, target.alice.id, { title: "Replaced", mutationId: crypto.randomUUID() });
-    expect(importWorkspace(target.db, target.alice.id, file)).toEqual({ projects: 1, tasks: 1, events: 0 });
+    expect(importWorkspace(target.db, target.alice.id, file)).toEqual({ projects: 1, tasks: 1, events: 0, habits: 0 });
     const tasks = listTasks(target.db, target.alice.id);
     expect(tasks.map((t) => t.title)).toEqual(["Ship export"]);
     expect(tasks[0]).toMatchObject({ ownerId: target.alice.id, projectId: p.id });

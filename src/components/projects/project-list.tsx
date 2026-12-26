@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { SORT_TRANSITION, splitDragListeners, withFade } from "../drag-feel";
@@ -8,6 +9,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { AlertCircle, Archive, ArchiveRestore, ArrowDown, ArrowUp, CalendarDays, Check, ChevronRight, CircleDot, Folder, GripVertical, Inbox, PanelRight, Pause, Play, Plus, Trash2 } from "lucide-react";
 import type { Project } from "@/lib/db/schema";
 import { NO_PROJECT, isEmptyActiveProject, isTaskUnscheduled, projectGroups, type Summary } from "@/lib/project-board";
+import { Reveal, RollingNumber, usePresenceMotion } from "../presence";
 import { useBoard, type BoardApi } from "./projects-view";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./item-menu";
 
@@ -53,8 +55,9 @@ export function projectMenu(board: BoardApi, project: Project): MenuEntry[] {
 function RowBody({ id, name, summary, emptyActive, icon }: { id: string; name: string; summary: Summary; emptyActive?: boolean; icon?: React.ReactNode }) {
   const board = useBoard();
   return <button type="button" className="project-row-main" data-project-row={id} aria-current={board.selectedKey === id ? "true" : undefined} onClick={() => board.select(id)}>
-    <span className="project-row-title">{icon}<span className="project-row-name">{name}</span></span>
-    <Progress summary={summary} />
+    <span className="project-row-title">{icon}<span className="project-row-name">{name}</span>
+      {summary.total > 0 && <span className="project-row-count" aria-hidden="true">{summary.done}/{summary.total}</span>}</span>
+    {summary.total > 0 && <Progress summary={summary} />}
     {emptyActive && <span className="row-meta is-empty-active"><AlertCircle size={12} aria-hidden="true" />No active tasks</span>}
     <DeadlineMeta next={summary.next} today={board.today} />
   </button>;
@@ -92,12 +95,15 @@ function ProjectRow({ project, dragging }: { project: Project; dragging: string 
   const { setNodeRef, setActivatorNodeRef, listeners, attributes, transform, transition, isDragging } = useSortable({ id: `project:${project.id}`, data: { type: "project", project }, disabled: archived, transition: SORT_TRANSITION });
   const { setNodeRef: setTargetRef, isOver } = useDroppable({ id: `target:${project.id}`, data: { type: "target", key: project.id }, disabled: archived });
   const { pointerListeners, keyboardListeners } = splitDragListeners(listeners);
+  const rowRef = useRef<HTMLLIElement>(null);
+  // A dropped row is already in place.
+  usePresenceMotion(rowRef, { skip: () => board.instant });
   const entries = projectMenu(board, project);
   const summary = board.summaries.get(project.id)!;
   const emptyActive = isEmptyActiveProject(project, summary);
   const unscheduled = !archived && (board.byProject.get(project.id) ?? []).filter((t) => isTaskUnscheduled(t, board.scheduledTaskIds)).length;
   return <RightClickMenu entries={entries}>
-    <li ref={(el) => { setNodeRef(el); setTargetRef(el); }} className="project-row" {...(archived ? {} : pointerListeners)}
+    <li ref={(el) => { rowRef.current = el; setNodeRef(el); setTargetRef(el); }} className="project-row" {...(archived ? {} : pointerListeners)}
       data-selected={board.selectedKey === project.id} data-over={dragging === "task" && isOver} data-dragging={isDragging}
       data-empty-active={emptyActive ? "true" : undefined} data-unscheduled={unscheduled ? "true" : undefined}
       title={unscheduled ? `${unscheduled} unscheduled task${unscheduled === 1 ? "" : "s"}` : undefined}
@@ -123,11 +129,11 @@ function Group({ status, projects, dragging }: { status: Project["status"]; proj
       <button type="button" className="group-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         <ChevronRight size={14} aria-hidden="true" />{status}
       </button>
-      <span className="group-count">{projects.length}</span>
+      <RollingNumber value={projects.length} className="group-count" />
     </h2>
-    {open && <SortableContext items={projects.map((p) => `project:${p.id}`)} strategy={verticalListSortingStrategy}>
-      <ul className="project-rows">{projects.map((p) => <ProjectRow key={p.id} project={p} dragging={dragging} />)}</ul>
-    </SortableContext>}
+    <Reveal show={open}><SortableContext items={projects.map((p) => `project:${p.id}`)} strategy={verticalListSortingStrategy}>
+      <ul className="project-rows"><AnimatePresence initial={false}>{projects.map((p) => <ProjectRow key={p.id} project={p} dragging={dragging} />)}</AnimatePresence></ul>
+    </SortableContext></Reveal>
   </section>;
 }
 
@@ -168,7 +174,7 @@ export function ProjectList({ creating, setCreating, dragging }: { creating: boo
       <h1>Projects</h1>
       <button type="button" className="icon-button" aria-label="New project" title="New project (Ctrl+N)" onClick={() => setCreating(true)}><Plus size={18} aria-hidden="true" /></button>
     </div>
-    {creating && (
+    <Reveal show={creating}>
       <form className="list-create-form" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <input
           type="text"
@@ -197,7 +203,7 @@ export function ProjectList({ creating, setCreating, dragging }: { creating: boo
           </button>
         )}
       </form>
-    )}
+    </Reveal>
     <NoProjectRow dragging={dragging} />
     {projectGroups.map((status) => <Group key={status} status={status} projects={board.groups[status]} dragging={dragging} />)}
   </nav>;

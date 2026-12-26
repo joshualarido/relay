@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { firstFreeSlot, snapMinutes, type MinuteRange } from "@/lib/calendar-schedule";
 
@@ -117,8 +117,10 @@ export function TimeRuler({
   for (let m = FIRST; m <= LAST; m += 60) hours.push(m);
   const shown = range ?? ghost;
 
-  return <div ref={rootRef} className="time-ruler" role="dialog" aria-label={`Set time for ${title}`} tabIndex={-1}
-    data-reduce={reduce ? "true" : undefined} style={pos} onKeyDown={onKeyDown}>
+  return <motion.div ref={rootRef} className="time-ruler" role="dialog" aria-label={`Set time for ${title}`} tabIndex={-1}
+    initial={reduce ? false : { opacity: 0, scale: 0.96, y: -4 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+    exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -4 }} transition={{ duration: reduce ? 0 : 0.15, ease: "easeOut" }}
+    style={pos} onKeyDown={onKeyDown}>
     <div className="time-ruler-head">
       <strong>{anchor !== null ? `From ${fmt(anchor)}, tap the end` : range ? `${fmt(range.start)}–${fmt(range.end)}` : "Drag to set time"}</strong>
       <button type="button" className="icon-button" aria-label="Keep all day" onClick={onClose}><X size={15} aria-hidden="true" /></button>
@@ -146,5 +148,5 @@ export function TimeRuler({
       </div>
     </div>
     <p className="sr-only" aria-live="polite">{shown ? `${range ? "Selected" : "Suggested"} ${fmt(shown.start)} to ${fmt(shown.end)}. Press Enter to save.` : ""}</p>
-  </div>;
+  </motion.div>;
 }

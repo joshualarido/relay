@@ -3,6 +3,7 @@ import { getDatabase } from "@/lib/db";
 import { listArchivedEvents } from "@/lib/events";
 import { listProjects } from "@/lib/projects";
 import { listArchivedTasks } from "@/lib/tasks";
+import { listArchivedHabits } from "@/services/habits";
 import { ArchivesView } from "@/components/archives-view";
 
 export default async function ArchivesPage() {
@@ -19,6 +20,7 @@ export default async function ArchivesPage() {
       initialTasks={archivedTasks}
       initialProjects={archivedProjects}
       initialEvents={archivedEvents}
+      initialHabits={listArchivedHabits(db, ownerId)}
       projectNames={projectNames}
     />
   );

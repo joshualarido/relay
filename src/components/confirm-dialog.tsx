@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertDialog } from "radix-ui";
 import { Button } from "./ui/button";
+import { useLinger } from "./presence";
 
 type Confirmation = { title: string; description: string; action: string; details?: ReactNode };
 
@@ -30,17 +31,18 @@ export function useRecurrenceScopeDialog() {
     setContent(next);
     return new Promise<RecurrenceScopeChoice>((done) => { resolve.current = done; });
   }
+  const shown = useLinger(content);
   const scopeDialog = <AlertDialog.Root open={Boolean(content)} onOpenChange={(open) => { if (!open) finish(null); }}>
     <AlertDialog.Portal><AlertDialog.Overlay className="dialog-overlay confirm-overlay" /><AlertDialog.Content className="form-dialog confirm-dialog"
       onCloseAutoFocus={(e) => { e.preventDefault(); trigger.current?.focus(); }}>
-      <AlertDialog.Title className="text-xl font-semibold">{content?.title}</AlertDialog.Title>
-      <AlertDialog.Description className="muted mt-3">{content?.description}</AlertDialog.Description>
+      <AlertDialog.Title className="text-xl font-semibold">{shown?.title}</AlertDialog.Title>
+      <AlertDialog.Description className="muted mt-3">{shown?.description}</AlertDialog.Description>
       <div className="form-actions">
         <AlertDialog.Cancel asChild><Button variant="outline" onClick={() => finish(null)}>Cancel</Button></AlertDialog.Cancel>
-        <Button variant="outline" onClick={() => finish("single")}>{content?.singleLabel ?? "This occurrence"}</Button>
+        <Button variant="outline" onClick={() => finish("single")}>{shown?.singleLabel ?? "This occurrence"}</Button>
         <AlertDialog.Action asChild>
-          <Button variant={content?.destructive ? "destructive" : "default"} onClick={() => finish("series")}>
-            {content?.seriesLabel ?? "Whole series"}
+          <Button variant={shown?.destructive ? "destructive" : "default"} onClick={() => finish("series")}>
+            {shown?.seriesLabel ?? "Whole series"}
           </Button>
         </AlertDialog.Action>
       </div>
@@ -63,15 +65,16 @@ export function useConfirmation() {
     setContent(next);
     return new Promise<boolean>((done) => { resolve.current = done; });
   }
+  const shown = useLinger(content);
   const confirmation = <AlertDialog.Root open={Boolean(content)} onOpenChange={(open) => { if (!open) finish(false); }}>
     <AlertDialog.Portal><AlertDialog.Overlay className="dialog-overlay confirm-overlay" /><AlertDialog.Content className="form-dialog confirm-dialog"
       onCloseAutoFocus={(e) => { e.preventDefault(); trigger.current?.focus(); }}>
-      <AlertDialog.Title className="text-xl font-semibold">{content?.title}</AlertDialog.Title>
-      <AlertDialog.Description className="muted mt-3">{content?.description}</AlertDialog.Description>
-      {content?.details}
+      <AlertDialog.Title className="text-xl font-semibold">{shown?.title}</AlertDialog.Title>
+      <AlertDialog.Description className="muted mt-3">{shown?.description}</AlertDialog.Description>
+      {shown?.details}
       <div className="form-actions">
         <AlertDialog.Cancel asChild><Button variant="outline" onClick={() => finish(false)}>Cancel</Button></AlertDialog.Cancel>
-        <AlertDialog.Action asChild><Button onClick={() => finish(true)}>{content?.action}</Button></AlertDialog.Action>
+        <AlertDialog.Action asChild><Button onClick={() => finish(true)}>{shown?.action}</Button></AlertDialog.Action>
       </div>
     </AlertDialog.Content></AlertDialog.Portal>
   </AlertDialog.Root>;

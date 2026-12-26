@@ -9,7 +9,7 @@ supersedes: "[[Initial PRD]] (v2.0) and repo docs/PRD.md (v2.4)"
 # Relay — PRD v3 (Core first)
 
 > [!summary] One line
-> A calm, fast personal planner: **projects hold tasks, tasks go on the calendar, and one Today screen tells me what matters now.** Three screens, nothing else. AI comes after the core feels great.
+> A calm, fast personal planner: **projects hold tasks, tasks go on the calendar, and one Today screen tells me what matters now.** Four screens (Today, Projects, Calendar, Habits), nothing else. AI comes after the core feels great.
 
 ## 1. Why v3
 
@@ -26,19 +26,19 @@ v3 cuts the MVP to the non-negotiables and treats **clean, quick and calm** as r
 5. **Optional links.** A task doesn't need a project. An event doesn't need a task.
 6. **Kanban-style status board.** Inside the Projects screen, tasks are grouped by status and dragged between groups. There's no separate kanban screen (decided 2026-11-17).
 7. **Calendar view.**
-8. **Three central screens: Today, Projects, Calendar.** That is where 90% of the time goes.
+8. **Four central screens: Today, Projects, Calendar, Habits.** That is where 90% of the time goes.
 
 Anything not serving one of these is out of the MVP.
 
 ## 3. Screens
 
-Navigation is three items plus a search/quick-add trigger and an avatar menu (Settings, Sign out). On desktop it's a slim icon rail or top bar. On mobile it's a bottom tab bar with a center **+** button.
+Navigation is four items plus a search/quick-add trigger and an avatar menu (Settings, Sign out). On desktop it's a slim icon rail or top bar. On mobile it's a bottom tab bar with a center **+** button.
 
 **Moving between screens:**
-- The order is fixed: **Today ← → Projects ← → Calendar**. `Ctrl+←` and `Ctrl+→` move one screen left or right, and `1`, `2`, `3` jump straight to a screen.
+- The order is fixed: **Today ← → Projects ← → Calendar ← → Habits**. `Ctrl+←` and `Ctrl+→` move one screen left or right, and `1`, `2`, `3`, `4` jump straight to a screen.
 - These shortcuts only work when you're not typing in a text field, because inside one `Ctrl+←/→` jumps between words.
 - On macOS, `Ctrl+←/→` switches desktops, so the Mac binding is `⌘⌥←/→`.
-- **The transition must feel instant.** The shell (navigation and header) stays put and only the content area animates. It slides in the direction of travel, with a short fade, in 150–200 ms. All three screens are prefetched and their data is cached, so there's never a loading flash between them. A key press interrupts any animation that's still running, so holding the key never queues animations up.
+- **The transition must feel instant.** The shell (navigation and header) stays put and only the content area animates. It slides in the direction of travel, with a short fade, in 150–200 ms. All four screens are prefetched and their data is cached, so there's never a loading flash between them. A key press interrupts any animation that's still running, so holding the key never queues animations up.
 - The active indicator in the navigation slides to the new item (a shared layout animation).
 - With reduced motion on, it's a plain crossfade.
 - Each screen keeps its scroll position and view state when you come back to it, e.g. the calendar's week, or an expanded project.
@@ -52,7 +52,8 @@ Today is **one timeline of the day**, not a dashboard of sections. The timeline 
 - **Catch-up line (only when needed):** one line above the timeline, e.g. "2 overdue · Review". Clicking it expands the overdue tasks in place, each with one-tap *Today*, *Tomorrow* or *Pick date* actions. It never takes over the page.
 - **Timeline:** today's events and scheduled task blocks in time order, with a live **now line** running through them. Tasks *due* today but not scheduled sit in a short "Due today, unscheduled" group at the top, with a one-tap *Schedule* action that opens Schedule mode (§3.3).
 - **Urgency comes from time:** the now line, the countdown to the next item, and "time left today". It doesn't come from more sections or red badges.
-- **Day clear:** when everything today is done, the timeline is replaced by a calm "Day clear" state with a small completion moment (§6).
+- **Habits:** habits due today sit under their own "Habits" subheading below "Tasks" in the same column. One tap ticks or unticks, and a streak of 2 or more shows on the right. An empty group hides its subheading. A day with only habits is not empty.
+- **Day clear:** when everything today is done, habits included, the timeline is replaced by a calm "Day clear" state with a small completion moment (§6).
 
 Not on Today: coming up and future deadlines (they live on the Calendar) and loose tasks (they live on Projects, under "No project").
 
@@ -103,6 +104,15 @@ One screen, two panes. The task board is the hero element.
 - Three visual types, each shown with an icon as well as a color: **event**, **task deadline** and **project deadline**. Planned work is just an event linked to a task, so it needs no fourth type.
 - No filter checkboxes or legends shown permanently. Filters live in one small popover.
 
+### 3.4 Habits
+One tracker, one list. No stat cards.
+
+- **Tracker:** the current streak as one large number with the best streak under it, over a contribution grid of the past year (weeks as columns, weekdays as rows), for all habits or one selected habit. Narrow screens show the recent weeks that fit. Shade is the share of that day's due habits that were kept. Days with nothing due look different from missed days.
+- **Streaks:** scheduled days done in a row (for all habits: days where every due habit was done). Unscheduled days don't break a streak, and today doesn't until it is over.
+- **List:** each habit shows its schedule, current streak and the last 7 days, where scheduled days can be ticked or corrected. Its name opens the detail sheet, also used to create; its streak filters the tracker. Create, edit, archive and delete, with Undo.
+- **History is kept:** a schedule change applies from that day on and never rewrites past days. It can be undone only on the day it was made. Archived days never count as missed.
+- Habits never roll over, never show as overdue, and don't affect capacity, "Next up", focus projects or Momentum.
+
 ## 4. Input
 
 - **Global quick add:** `N` anywhere, the **Capture** button on Today, or the **+** button on mobile. It opens one input line. (`Ctrl/Cmd+K` opens the same box in search mode.)
@@ -110,11 +120,11 @@ One screen, two panes. The task board is the hero element.
   - **Deterministic tokens** (no AI): `#project` assigns a project, `@tomorrow`, `@fri` or `@17/12` sets the due date, `@fri 14:00-15:00` makes it a scheduled event, and `!` marks it important. Tokens render as removable chips as you type.
   - A Tab key or button toggles between Task and Event.
 - The same palette also searches and navigates (projects, tasks, "go to calendar").
-- **Inline editing everywhere:** click a title to rename it. Details open in a side sheet (desktop) or bottom sheet (mobile), never a separate page or modal form.
+- **Inline editing everywhere:** click a title to rename it. Details open in a centred dialog on every screen size, never a side or bottom sheet and never a separate page.
 - **Gestures**
   - Drag: projects between status groups, tasks between status groups, task to project, task or project into the calendar (Schedule mode), and moving or resizing events.
   - Mobile swipe: right to complete, left to push to tomorrow.
-  - Keyboard: `N` new, `/` search, `E` edit, `X` complete, `S` Schedule mode, `1/2/3` and `Ctrl+←/→` switch screens (see §3). Pressing `?` shows a shortcut cheat sheet. Each control's tooltip shows its shortcut once.
+  - Keyboard: `N` new, `/` search, `E` edit, `X` complete, `S` Schedule mode, `1/2/3/4` and `Ctrl+←/→` switch screens (see §3). Pressing `?` shows a shortcut cheat sheet. Each control's tooltip shows its shortcut once.
 - Every action that changes data shows an **Undo** toast. There is no History page.
 
 ## 5. Data model (minimal)
@@ -125,6 +135,8 @@ One screen, two panes. The task board is the hero element.
 | Project | id, owner, name, description, status (Planned/Active/Paused/Done), deadline (date, optional), position, archivedAt, timestamps |
 | Task | id, owner, **projectId (optional)**, title, notes, status (To do/Done), important (bool), dueDate (date, optional), position, completedAt, timestamps |
 | Event | id, owner, **taskId (optional)**, projectId (optional), title, start, end, allDay, timestamps |
+| Habit | id, owner, name, schedule (every start date and repeat rule it has had, each with the day it took effect), position, archivedAt, timestamps |
+| Habit log | id, owner, habitId, date (one per habit and day done) |
 
 Rules:
 - "Scheduling a task" = creating an Event with `taskId`. A task can have several sessions. Completing the task does not delete its events.
@@ -179,7 +191,7 @@ AI of any kind (§10), the Inbox page, Chat page, History page, check-ins, task 
 
 **Phase 1 — Design reset.** Impeccable writes the new DESIGN.md and PRODUCT.md. Rebuild the shell and navigation, then Today. Done when Today passes the "5-second test" on desktop and phone and an Impeccable critique raises no clutter findings.
 
-**Phase 2 — Projects and tasks.** Split view with the project list (status groups and drag) and the task board (status groups as kanban columns and drag), the No project entry, side sheet, `⋯` and context menus, and completion animation.
+**Phase 2 — Projects and tasks.** Split view with the project list (status groups and drag) and the task board (status groups as kanban columns and drag), the No project entry, detail dialog, `⋯` and context menus, and completion animation.
 
 **Phase 3 — Calendar.** Week, month and day views, inline create, move and resize, and **Schedule mode**: the floating panel, the drop rules, keyboard pick-up and drop, and tap-to-place.
 
@@ -214,3 +226,4 @@ Rules carried over from v2: the AI proposes and the app validates and executes. 
 - **2026-11-17 (v3.2a, planning):** keep the activity log and revisions as invisible Undo plumbing. Removed fields stay dormant in the database instead of being dropped. Task statuses map Backlog/Next→To do, In Progress/Blocked→Doing; project Completed→Done.
 - **2026-11-21 (Phase 4 planning & `862e077`):** removed the `Doing` task status (tasks are `To do` or `Done`). Deferred Vercel, Turso, and Google allow-list into a later Deploy phase; Phase 4 acceptance #7 is verified locally (`localhost` PWA install + phone-viewport swipes). Confirmed project deletion removes child tasks with one combined Undo, and archived projects stay as a collapsed group.
 - **2026-11-22 (v3.3 — linear scheduling, usable time, recurring tasks & capture):** removed task time-blocking in favor of linear, time-agnostic task scheduling (`executionDate` + `dayOrder`) budgeted against each day's **usable time** (`working hours window − overlapping timed events`, with per-weekday defaults in Settings and per-date overrides). Default `taskType` weights updated to `Instant = 15m`, `Medium = 45m`, `Deep = 90m` (customizable in Settings). Tasks use `executionDate` only; hard deadlines live on projects (now supporting optional time + timezone) and surface on Today alongside events. Added recurring tasks created from Capture (atomic spawn-next on completion with combined Undo; missed occurrences auto-advance). Expanded Capture with contextual structured controls under the title for Task, Project, and Event.
+- **2026-12-25 (habits, issue #31):** added Habits as a fourth screen, which replaces the "three screens, nothing else" rule. Habits have their own per-day record instead of reusing recurring tasks, because a missed recurring task moves forward and leaves no history. Reminders, time of day, amounts, habits on the Calendar and MCP tools are not included.

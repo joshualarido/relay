@@ -1,9 +1,11 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import { ChevronRight } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import Markdown, { type Components } from "react-markdown";
 import { continueList, descriptionSummary, wrapBold, type TextEdit } from "@/lib/markdown-editing";
+import { PresenceItem } from "./presence";
 
 // No remark-gfm: `- [ ]` stays plain text. No rehype-raw: raw HTML is skipped.
 const allowedElements = ["p", "strong", "em", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "a", "code", "br"];
@@ -84,16 +86,16 @@ export function DescriptionField({ value, label, onSave, placeholder = "Add a de
       aria-label={expanded ? `Collapse ${label}` : `Expand ${label}`} onClick={() => setExpanded(!expanded)}>
       <ChevronRight size={14} aria-hidden="true" />
     </button>
-    {expanded
-      ? <div className="description-body">
+    <AnimatePresence mode="wait" initial={false}>{expanded
+      ? <PresenceItem as="div" key="body" floor={24} className="description-body">
         <div className="description-markdown" title={`Edit ${label}`}
           onClick={(e) => { if (!(e.target as HTMLElement).closest("a")) start(); }}>
           <Markdown allowedElements={allowedElements} unwrapDisallowed skipHtml components={components}>{value}</Markdown>
         </div>
         <button type="button" className="text-quiet description-edit" onClick={start}>Edit</button>
-      </div>
-      : <button type="button" className="inline-text description-summary" title={`Expand ${label}`} onClick={() => setExpanded(true)}>
+      </PresenceItem>
+      : <motion.button key="summary" type="button" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.06 }} className="inline-text description-summary" title={`Expand ${label}`} onClick={() => setExpanded(true)}>
         {descriptionSummary(value) || value.trim()}
-      </button>}
+      </motion.button>}</AnimatePresence>
   </div>;
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { DRAG_TOUCH_HOLD_MS, SORT_TRANSITION, splitDragListeners, withFade } from "../drag-feel";
@@ -17,6 +17,7 @@ import { MoreMenu, RightClickMenu, type MenuEntry } from "./item-menu";
 import { InlineText } from "./inline-text";
 import { DescriptionField } from "../description-field";
 import { projectMenu, shortDate } from "./project-list";
+import { RollingNumber, usePresenceMotion } from "../presence";
 import { SwipeableTaskRow } from "../swipeable-task-row";
 
 export function taskMenu(board: BoardApi, task: Task): MenuEntry[] {
@@ -77,7 +78,13 @@ function TaskCard({ task, dragging, reduce }: { task: Task; dragging: string | n
       "Moved to tomorrow.",
     );
   };
-  return <motion.li layoutId={`task-${task.id}`} layout="position" className="task-item"
+  const itemRef = useRef<HTMLLIElement>(null);
+  const isPresent = useIsPresent();
+  // Only cards that are new to this project, or leaving it, open and collapse; moves between columns glide and drops are already in place.
+  usePresenceMotion(itemRef, { skip: () => board.instant || (isPresent
+    ? board.placed.current.has(`${task.projectId ?? NO_PROJECT}:${task.id}`)
+    : board.tasks.some((t) => t.id === task.id && t.projectId === task.projectId)) });
+  return <motion.li ref={itemRef} layoutId={`task-${task.id}`} layout="position" className="task-item"
     transition={board.instant || reduce ? { duration: 0 } : { type: "spring", duration: 0.25, bounce: 0 }}>
     <RightClickMenu entries={entries}>
       <SwipeableTaskRow
@@ -122,12 +129,6 @@ function TaskCard({ task, dragging, reduce }: { task: Task; dragging: string | n
       </SwipeableTaskRow>
     </RightClickMenu>
   </motion.li>;
-}
-
-function Count({ n }: { n: number }) {
-  return <span className="group-count"><AnimatePresence mode="popLayout" initial={false}>
-    <motion.span key={n} initial={{ y: -6, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 6, opacity: 0 }} transition={{ duration: 0.18, ease: "easeOut" }}>{n}</motion.span>
-  </AnimatePresence></span>;
 }
 
 function AddTask({ status }: { status: Task["status"] }) {
@@ -193,9 +194,9 @@ function Column({ status, tasks, dragging, reduce }: { status: Task["status"]; t
   const { setNodeRef, isOver } = useDroppable({ id: `column:${status}`, data: { type: "column", status, projectKey: board.selectedKey } });
   const id = `column-${status.replace(" ", "-").toLowerCase()}`;
   return <section ref={setNodeRef} className="task-column" aria-labelledby={id} data-over={dragging === "task" && isOver}>
-    <h2 id={id}>{status}<Count n={tasks.length} /></h2>
+    <h2 id={id}>{status}<RollingNumber value={tasks.length} className="group-count" /></h2>
     <SortableContext items={tasks.map((t) => `task:${t.id}`)} strategy={verticalListSortingStrategy}>
-      <ul className="task-list">{tasks.map((t) => <TaskCard key={t.id} task={t} dragging={dragging} reduce={reduce} />)}</ul>
+      <ul className="task-list"><AnimatePresence initial={false}>{tasks.map((t) => <TaskCard key={t.id} task={t} dragging={dragging} reduce={reduce} />)}</AnimatePresence></ul>
     </SortableContext>
     <AddTask status={status} />
   </section>;

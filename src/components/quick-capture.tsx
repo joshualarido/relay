@@ -3,6 +3,7 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import { Temporal } from "temporal-polyfill";
 import { AlertCircle, CalendarDays, Clock, Flag, Folder, Gauge, Repeat, Star, Timer, X } from "lucide-react";
 import {
@@ -614,11 +615,14 @@ export function QuickCapture({
         </div>
 
         <div className="capture-footer">
-          {parsed.tokens.length > 0 && (
-            <ul className="capture-chips" aria-label="Detected tokens">
+            <ul className="capture-chips" aria-label="Detected tokens"><AnimatePresence initial={false}>
               {parsed.tokens.map((token) => (
-                <li
+                <motion.li
                   key={token.id}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ duration: 0.12, ease: "easeOut" }}
                   className={`capture-chip capture-chip-${token.kind}${token.kind === "project" && !token.matched ? " is-unknown" : ""}`}
                 >
                   {token.kind === "project" &&
@@ -640,10 +644,9 @@ export function QuickCapture({
                   >
                     <X size={12} aria-hidden="true" />
                   </button>
-                </li>
+                </motion.li>
               ))}
-            </ul>
-          )}
+            </AnimatePresence></ul>
           <Button type="submit" disabled={pending}>
             {pending
               ? "Saving..."

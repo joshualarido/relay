@@ -1,8 +1,10 @@
 import { eq, isNull, and } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "./db";
-import { activity, checkIn, dayWorkingHoursOverride, dependency, event, preferences, project, task } from "./db/schema";
+import { activity, checkIn, dayWorkingHoursOverride, dependency, event, habit, habitLog, preferences, project, task } from "./db/schema";
+import { dateOnlySchema } from "./dates";
 import { AppError } from "./errors";
+import { recurrenceRuleSchema } from "./recurrence";
 
 // Moves one owner's workspace between Relay instances. History (activity) and
 // soft-deleted records stay behind: Undo/Restore only make sense where they happened.
@@ -26,6 +28,8 @@ export type WorkspaceExport = {
   events: Row[];
   checkIns: Row[];
   dependencies: Row[];
+  habits: Row[];
+  habitLogs: Row[];
 };
 
 export function exportWorkspace(db: AppDatabase, ownerId: string): WorkspaceExport {
@@ -41,6 +45,8 @@ export function exportWorkspace(db: AppDatabase, ownerId: string): WorkspaceExpo
     projectId: r.projectId && projectIds.has(r.projectId) ? r.projectId : null,
     taskId: r.taskId && taskIds.has(r.taskId) ? r.taskId : null,
   });
+  const habits = live(db.select().from(habit).where(and(eq(habit.ownerId, ownerId), isNull(habit.deletedAt))).all());
+  const habitIds = new Set(habits.map((h) => h.id));
   const prefs = db.select().from(preferences).where(eq(preferences.userId, ownerId)).get();
   return {
     format: TRANSFER_FORMAT,
@@ -55,10 +61,20 @@ export function exportWorkspace(db: AppDatabase, ownerId: string): WorkspaceExpo
     checkIns: live(db.select().from(checkIn).where(and(eq(checkIn.ownerId, ownerId), isNull(checkIn.deletedAt))).all()).map(keepRefs),
     dependencies: live(db.select().from(dependency).where(and(eq(dependency.ownerId, ownerId), isNull(dependency.deletedAt))).all())
       .filter((d) => taskIds.has(d.taskId) && taskIds.has(d.prerequisiteId)),
+    habits,
+    habitLogs: db.select().from(habitLog).where(eq(habitLog.ownerId, ownerId)).all()
+      .filter((l) => habitIds.has(l.habitId)).map((l) => omit(l, "ownerId")),
   };
 }
 
 const rows = z.array(z.object({ id: z.string().min(1) }).passthrough());
+const habitRows = z.array(z.object({
+  id: z.string().min(1),
+  schedule: z.array(z.object({
+    from: dateOnlySchema, startDate: dateOnlySchema, rule: recurrenceRuleSchema, paused: z.literal(true).optional(),
+  }).strict()).min(1),
+}).passthrough());
+const habitLogRows = z.array(z.object({ id: z.string().min(1), habitId: z.string(), date: dateOnlySchema }).passthrough());
 const importSchema = z.object({
   format: z.literal(TRANSFER_FORMAT),
   version: z.literal(TRANSFER_VERSION),
@@ -69,9 +85,12 @@ const importSchema = z.object({
   events: rows,
   checkIns: rows,
   dependencies: rows,
+  // Files exported before habits existed have neither key.
+  habits: habitRows.default([]),
+  habitLogs: habitLogRows.default([]),
 }).passthrough();
 
-export type ImportSummary = { projects: number; tasks: number; events: number };
+export type ImportSummary = { projects: number; tasks: number; events: number; habits: number };
 
 /** Replaces the owner's whole workspace with the file's contents, atomically. */
 export function importWorkspace(db: AppDatabase, ownerId: string, input: unknown): ImportSummary {
@@ -82,16 +101,18 @@ export function importWorkspace(db: AppDatabase, ownerId: string, input: unknown
   // Every reference must point inside the file, so an import can never attach to another owner's records.
   const projectIds = new Set(data.projects.map((p) => p.id));
   const taskIds = new Set(data.tasks.map((t) => t.id));
+  const habitIds = new Set(data.habits.map((h) => h.id));
   const inside = (ids: Set<string>, value: unknown) => value == null || (typeof value === "string" && ids.has(value));
   const badRef = [...data.tasks, ...data.events, ...data.checkIns].some((r) => !inside(projectIds, r.projectId))
     || [...data.events, ...data.checkIns].some((r) => !inside(taskIds, r.taskId))
-    || data.dependencies.some((d) => !inside(taskIds, d.taskId) || !inside(taskIds, d.prerequisiteId));
+    || data.dependencies.some((d) => !inside(taskIds, d.taskId) || !inside(taskIds, d.prerequisiteId))
+    || data.habitLogs.some((l) => !habitIds.has(l.habitId));
   if (badRef) throw new AppError(400, "The export file references records it does not contain.");
 
   const owned = (r: Row) => ({ ...r, ownerId, deletionOperationId: null });
   try {
     db.transaction((tx) => {
-      for (const table of [activity, dependency, checkIn, event, task, project, dayWorkingHoursOverride]) {
+      for (const table of [activity, habitLog, habit, dependency, checkIn, event, task, project, dayWorkingHoursOverride]) {
         tx.delete(table).where(eq(table.ownerId, ownerId)).run();
       }
       tx.delete(preferences).where(eq(preferences.userId, ownerId)).run();
@@ -100,6 +121,8 @@ export function importWorkspace(db: AppDatabase, ownerId: string, input: unknown
       for (const r of data.events) tx.insert(event).values(owned(r) as typeof event.$inferInsert).run();
       for (const r of data.checkIns) tx.insert(checkIn).values(owned(r) as typeof checkIn.$inferInsert).run();
       for (const r of data.dependencies) tx.insert(dependency).values(owned(r) as typeof dependency.$inferInsert).run();
+      for (const r of data.habits) tx.insert(habit).values(owned(r) as typeof habit.$inferInsert).run();
+      for (const r of data.habitLogs) tx.insert(habitLog).values({ ...r, ownerId } as typeof habitLog.$inferInsert).run();
       for (const r of data.workingHourOverrides) {
         tx.insert(dayWorkingHoursOverride).values({ ...r, ownerId } as typeof dayWorkingHoursOverride.$inferInsert).run();
       }
@@ -114,5 +137,5 @@ export function importWorkspace(db: AppDatabase, ownerId: string, input: unknown
     }
     throw error;
   }
-  return { projects: data.projects.length, tasks: data.tasks.length, events: data.events.length };
+  return { projects: data.projects.length, tasks: data.tasks.length, events: data.events.length, habits: data.habits.length };
 }

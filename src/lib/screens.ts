@@ -1,5 +1,5 @@
 /** Fixed screen order for keyboard switching and slide direction. */
-export const SCREENS = ["/", "/projects", "/calendar"] as const;
+export const SCREENS = ["/", "/projects", "/calendar", "/habits"] as const;
 export type Screen = (typeof SCREENS)[number];
 export type Direction = "left" | "right";
 
@@ -9,7 +9,7 @@ export function screenIndex(pathname: string): number {
   return SCREENS.findIndex((s, i) => i > 0 && (pathname === s || pathname.startsWith(`${s}/`)));
 }
 
-/** Adjacent screen, looping at either end (Calendar -> Today, Today -> Calendar); null from an unknown path. */
+/** Adjacent screen, looping at either end (Habits -> Today, Today -> Habits); null from an unknown path. */
 export function neighbor(pathname: string, side: Direction): Screen | null {
   const i = screenIndex(pathname);
   if (i < 0) return null;

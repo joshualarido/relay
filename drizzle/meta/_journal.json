@@ -134,6 +134,13 @@
       "when": 1797130000000,
       "tag": "0018_api_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1798211000000,
+      "tag": "0019_habits",
+      "breakpoints": true
     }
   ]
 }

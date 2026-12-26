@@ -12,8 +12,8 @@ and mobile, including returning after inactivity.
 ## Product Purpose
 
 Make work easy to capture, organize, update, and resume: projects hold tasks,
-tasks go on the calendar, one Today screen tells me what matters now. Three
-screens (Today, Projects, Calendar) share one shell. SQLite records are the
+tasks go on the calendar, one Today screen tells me what matters now. Four
+screens (Today, Projects, Calendar, Habits) share one shell. SQLite records are the
 source of truth.
 
 ## Brand Personality

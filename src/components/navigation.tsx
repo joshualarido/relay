@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { motion, MotionConfig } from "motion/react";
-import { Archive, House, FolderKanban, CalendarDays, Plus, Search, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Archive, House, FolderKanban, CalendarDays, Repeat, Plus, Search, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button } from "./ui/button";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./command-palette";
@@ -18,7 +18,7 @@ const SidebarContext = createContext({ collapsed: false, toggle: () => {} });
 
 export function NavigationPreference() {
   const { collapsed, toggle } = useContext(SidebarContext);
-  return <div className="stack"><p className="muted">Choose more room for work or keep navigation labels visible. Saved in this browser.</p>
+  return <div className="stack desktop-only">
     <Button variant="outline" onClick={toggle}>{collapsed ? "Show navigation labels" : "Use compact navigation"}</Button>
   </div>;
 }
@@ -27,6 +27,7 @@ const links = [
   { href: "/", label: "Today", icon: House },
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/habits", label: "Habits", icon: Repeat },
 ];
 
 const otherLinks = [
@@ -108,6 +109,6 @@ function TabBar({ pathname }: { pathname: string }) {
     {tab(links[0])}{tab(links[1])}
     <button type="button" className="tab-capture" aria-label="Capture" title="Capture (N)" onClick={(e) => capture.open(e.currentTarget)}>
       <span><Plus size={22} aria-hidden="true" /></span></button>
-    {tab(links[2])}
+    {tab(links[2])}{tab(links[3])}
   </nav>;
 }
