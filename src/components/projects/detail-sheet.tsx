@@ -151,7 +151,7 @@ export function DetailSheet() {
   return <Dialog.Root open={Boolean(task || project)} onOpenChange={(open) => { if (!open) board.closeSheet(); }}>
     <Dialog.Portal>
       <Dialog.Overlay className="dialog-overlay" />
-      <Dialog.Content ref={grow} className="detail-sheet" onCloseAutoFocus={(e) => {
+      <Dialog.Content ref={grow} className="detail-sheet" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }} onCloseAutoFocus={(e) => {
         e.preventDefault();
         const { focus } = takeSheetOrigin(true);
         ((focus && document.querySelector<HTMLElement>(focus)) || document.getElementById("main"))?.focus();

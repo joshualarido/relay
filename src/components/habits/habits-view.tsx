@@ -9,7 +9,7 @@ import { addDays, currentStretch, habitStreaks, isHabitDue, weekdayOf, type Habi
 import { formatRecurrenceSummary } from "@/lib/recurrence";
 import { useConfirmation } from "../confirm-dialog";
 import { notifyMutation } from "../mutation-notice";
-import { PresenceItem } from "../presence";
+import { PresenceItem, RollingNumber } from "../presence";
 import { MoreMenu } from "../projects/item-menu";
 import { TodaySwap } from "../today-swap";
 import { Button } from "../ui/button";
@@ -105,7 +105,7 @@ export function HabitsView({ habits, today, weekStart }: { habits: HabitWithDays
               })}
             </div>
             <button type="button" className="habit-row-streak" aria-pressed={isSelected} aria-label={`${h.name}: ${streakOf(h)} in a row`} title="Show in tracker"
-              onClick={() => setPicked(isSelected ? null : h.id)}><strong>{streakOf(h)}</strong> in a row</button>
+              onClick={() => setPicked(isSelected ? null : h.id)}><strong><RollingNumber value={streakOf(h)} /></strong> in a row</button>
             <div className="habit-row-menu"><MoreMenu label={`Actions for ${h.name}`} entries={[
               { label: "Edit", icon: <Pencil size={15} aria-hidden="true" />, onSelect: () => openForm(h) },
               { label: "Archive", icon: <Archive size={15} aria-hidden="true" />, onSelect: () => void archive(h) },

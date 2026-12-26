@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { triggerDragHaptic } from "../drag-feel";
 
 export const tickKey = (habitId: string, date: string) => `${habitId}:${date}`;
 
@@ -29,6 +30,7 @@ export function useHabitTicks(saved: ReadonlySet<string>) {
   function setDone(habitId: string, date: string, done: boolean) {
     const key = tickKey(habitId, date), turn = (latest.current.get(key) ?? 0) + 1;
     latest.current.set(key, turn);
+    if (done) triggerDragHaptic();
     setErrors((all) => ({ ...all, [habitId]: "" }));
     setWanted((all) => ({ ...all, [key]: done }));
     queue.current.set(key, (queue.current.get(key) ?? Promise.resolve()).then(async () => {

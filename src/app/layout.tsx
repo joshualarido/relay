@@ -24,6 +24,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Lets the safe-area insets below the tab bar take effect on phones with rounded screens.
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#FAFAF9" },
     { media: "(prefers-color-scheme: dark)", color: "#141519" },

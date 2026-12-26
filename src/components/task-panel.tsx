@@ -8,15 +8,11 @@ import { Archive, CalendarClock, CalendarDays, Check, CircleDot, Folder, Gauge, 
 import type { Project, Task } from "@/lib/db/schema";
 import { taskColumns } from "@/lib/project-board";
 
-const taskTypeOptions: Array<{ value: Task["taskType"]; label: string }> = [
-  { value: "Instant", label: "Instant · 15m" },
-  { value: "Medium", label: "Medium · 45m" },
-  { value: "Deep", label: "Deep · 1.5h" },
-];
+const taskTypes: Array<Task["taskType"]> = ["Instant", "Medium", "Deep"];
 import { notifyMutation } from "./mutation-notice";
 import { InlineText } from "./projects/inline-text";
 import { DescriptionField } from "./description-field";
-import { DEFAULT_TASK_TYPE_MINUTES } from "@/lib/capacity";
+import { DEFAULT_TASK_TYPE_MINUTES, formatMinutes } from "@/lib/capacity";
 import { DurationField } from "./duration-field";
 import { RecurrencePicker } from "./recurrence-picker";
 import { useRecurrenceScopeDialog } from "./confirm-dialog";
@@ -153,6 +149,7 @@ export function TaskPanel({ task, projects }: { task: Task | null; projects: Pro
         <Dialog.Content
           className="detail-sheet"
           aria-describedby={undefined}
+          onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             const trigger = current && document.querySelector<HTMLElement>(`[data-task-link="${CSS.escape(current.id)}"]`);
@@ -231,15 +228,15 @@ export function TaskPanel({ task, projects }: { task: Task | null; projects: Pro
                   </span>
                   <div className="detail-prop-value">
                     <div className="view-switch" role="group" aria-label="Task type">
-                      {taskTypeOptions.map((opt) => (
+                      {taskTypes.map((type) => (
                         <button
-                          key={opt.value}
+                          key={type}
                           type="button"
-                          aria-pressed={current.taskType === opt.value}
+                          aria-pressed={current.taskType === type}
                           disabled={pending}
-                          onClick={() => opt.value !== current.taskType && void patch({ taskType: opt.value }, `Type set to ${opt.value}.`)}
+                          onClick={() => type !== current.taskType && void patch({ taskType: type }, `Type set to ${type}.`)}
                         >
-                          {opt.label}
+                          {type} <span className="capture-type-minutes">{formatMinutes((workspace?.taskTypeMinutes ?? DEFAULT_TASK_TYPE_MINUTES)[type])}</span>
                         </button>
                       ))}
                     </div>

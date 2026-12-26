@@ -1326,8 +1326,8 @@ export function ManualCalendar({
     const { win, cap } = capacityFor(agendaIso);
     if (cap.blockedBy.length > 0) return `Blocked by ${cap.blockedBy.map((b) => b.title).join(", ")}`;
     if (!win.enabled) return "Day off";
-    const free = Math.max(0, cap.usableMinutes - cap.plannedMinutes);
-    return `${formatMinutes(free)} free of ${formatMinutes(cap.workingMinutes)} · ${formatMinutes(cap.plannedMinutes)} planned`;
+    const free = cap.usableMinutes - cap.plannedMinutes;
+    return free < 0 ? `${formatMinutes(-free)} over what fits` : `${formatMinutes(free)} free of ${formatMinutes(cap.workingMinutes)}`;
   })();
 
   function goToday() {
@@ -1492,7 +1492,7 @@ export function ManualCalendar({
         <div className="calendar-toolbar-right">
           <Popover.Root>
             <Popover.Trigger asChild>
-              <Button variant="outline" aria-label="Filter calendar">
+              <Button variant="outline" aria-label="Filter calendar" data-active={hiddenFilterCount > 0 ? "true" : undefined}>
                 <SlidersHorizontal size={15} aria-hidden="true" />
                 <span>Filter{hiddenFilterCount > 0 ? ` (${3 - hiddenFilterCount}/3)` : ""}</span>
               </Button>
@@ -1536,7 +1536,7 @@ export function ManualCalendar({
         </div>
       </div>
 
-      <div className="calendar-controls items-center">
+      <div className="calendar-controls calendar-period">
         {view === "Agenda" ? (
           <div className="agenda-heading" aria-live="polite">
             <h2>

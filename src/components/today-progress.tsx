@@ -114,13 +114,9 @@ export function TodayProgress({
 
         <p className="momentum-breakdown">
           <span>{report.completedCount} completed{deltaText ? ` (${deltaText})` : ""}</span>
-          <span aria-hidden="true">·</span>
           <span>{report.activeDays} of {report.windowDays} active days</span>
           {report.followThroughPct !== null && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>{report.followThroughPct}% follow-through</span>
-            </>
+            <span>{report.followThroughPct}% follow-through</span>
           )}
         </p>
       </div>

@@ -47,7 +47,6 @@ export function ThemeSwitch() {
   const theme = useSyncExternalStore(subscribe, readTheme, () => "system" as Theme);
   return (
     <div className="stack">
-      <p className="muted">Choose a color theme. Saved in this browser.</p>
       <div className="view-switch" role="group" aria-label="Color theme">
         {options.map(({ value, label }) => (
           <button key={value} type="button" aria-pressed={theme === value} onClick={() => applyTheme(value)}>

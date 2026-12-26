@@ -5,7 +5,7 @@ import { AnimatePresence } from "motion/react";
 import { Check } from "lucide-react";
 import type { DueHabit } from "@/services/habits";
 import { tickKey, useHabitTicks } from "./habits/use-habit-ticks";
-import { PresenceItem } from "./presence";
+import { PresenceItem, RollingNumber } from "./presence";
 import { burstFrom } from "./task-complete";
 
 /** Habits due today. One tap anywhere on the row ticks or unticks; ticked habits stay in place. */
@@ -24,7 +24,7 @@ export function TodayHabits({ today, habits }: { today: string; habits: DueHabit
           }}>
             <span className="habit-box" aria-hidden="true"><Check size={13} /></span>
             <span className="habit-check-name">{h.name}</span>
-            {streak >= 2 && <span className="today-meta habit-check-streak">{streak} in a row</span>}
+            {streak >= 2 && <span className="today-meta habit-check-streak"><RollingNumber value={streak} /> in a row</span>}
           </button>
           {errors[h.id] && <p role="alert" className="error-message text-sm habit-check-error">{errors[h.id]}</p>}
         </PresenceItem>;

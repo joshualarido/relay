@@ -278,7 +278,7 @@ export function EventPanel({
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !pending && !prompting) close(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
-        <Dialog.Content className="detail-sheet" aria-describedby={undefined}>
+        <Dialog.Content className="detail-sheet" aria-describedby={undefined} onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}>
           <Dialog.Close className="icon-button sheet-close" aria-label="Close event details" disabled={pending}>
             <X size={18} aria-hidden="true" />
           </Dialog.Close>

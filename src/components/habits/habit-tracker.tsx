@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { habitDayLevel, habitDays, habitStreaks, trackerStart, type HabitDay, type HabitWithDays } from "@/lib/habits";
 import { useContributionTip } from "../contribution-tip";
+import { RollingNumber } from "../presence";
 
 const WEEKS = 53;
 // Match .habit-grid in globals.css: the weekday label column, the gap and the smallest readable cell.
@@ -77,7 +78,7 @@ export function HabitTracker({ habits, options, selectedId, onSelect, today, wee
   return <section className="habit-tracker" aria-label="Tracker">
     <div className="habit-tracker-head">
       <div>
-        <p className="habit-streak"><strong>{streaks.current}</strong> {single ? "in a row" : "day streak"}</p>
+        <p className="habit-streak"><strong><RollingNumber value={streaks.current} /></strong> {single ? "in a row" : "day streak"}</p>
         <p className="habit-best">Best {streaks.best}</p>
       </div>
       <select aria-label="Show in tracker" value={selectedId ?? ""} onChange={(e) => onSelect(e.target.value || null)}>

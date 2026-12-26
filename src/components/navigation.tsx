@@ -18,7 +18,7 @@ const SidebarContext = createContext({ collapsed: false, toggle: () => {} });
 
 export function NavigationPreference() {
   const { collapsed, toggle } = useContext(SidebarContext);
-  return <div className="stack"><p className="muted">Choose more room for work or keep navigation labels visible. Saved in this browser.</p>
+  return <div className="stack desktop-only">
     <Button variant="outline" onClick={toggle}>{collapsed ? "Show navigation labels" : "Use compact navigation"}</Button>
   </div>;
 }

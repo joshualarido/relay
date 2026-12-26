@@ -78,6 +78,11 @@ Sentence case everywhere. No all-caps labels.
 - Buttons: primary (accent fill), outline (control boundary), ghost (text
   only), destructive (danger text and boundary).
 - Inputs: canvas fill, control boundary, 2px accent focus ring.
+- Controls answer a press by shrinking slightly. A selected segment slides to its
+  new place, and is lighter than its track in both themes.
+- Phones: tapping anywhere on a Today row opens it, small controls take a 40px
+  tap, fields use 16px text so iOS does not zoom, dialogs centre above the
+  keyboard, and rows drag by long press with no grip shown.
 - Visible focus everywhere (2px accent outline, 2px offset).
 - Dialogs and menus: raised surface, hairline, soft shadow, Escape closes.
 - Every modal is centred, on desktop and phones. No side or bottom sheets. Menus and

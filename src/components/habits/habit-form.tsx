@@ -54,7 +54,7 @@ export function HabitForm({ open, habit, today, onClose }: { open: boolean; habi
   return <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !pending) onClose(); }}>
     <Dialog.Portal><Dialog.Overlay className="dialog-overlay" />
       <Dialog.Content className="detail-sheet" aria-describedby={undefined} onInteractOutside={keepOpen} onEscapeKeyDown={keepOpen}
-        onOpenAutoFocus={(e) => { if (!habit) { e.preventDefault(); nameInput.current?.focus(); } }}
+        onOpenAutoFocus={(e) => { e.preventDefault(); (habit ? e.currentTarget as HTMLElement : nameInput.current)?.focus(); }}
         onCloseAutoFocus={(e) => {
           // No Dialog.Trigger, so say where focus goes: the habit's row, or the New habit button.
           e.preventDefault();

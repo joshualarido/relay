@@ -17,7 +17,7 @@ import { MoreMenu, RightClickMenu, type MenuEntry } from "./item-menu";
 import { InlineText } from "./inline-text";
 import { DescriptionField } from "../description-field";
 import { projectMenu, shortDate } from "./project-list";
-import { usePresenceMotion } from "../presence";
+import { RollingNumber, usePresenceMotion } from "../presence";
 import { SwipeableTaskRow } from "../swipeable-task-row";
 
 export function taskMenu(board: BoardApi, task: Task): MenuEntry[] {
@@ -131,12 +131,6 @@ function TaskCard({ task, dragging, reduce }: { task: Task; dragging: string | n
   </motion.li>;
 }
 
-function Count({ n }: { n: number }) {
-  return <span className="group-count"><AnimatePresence mode="popLayout" initial={false}>
-    <motion.span key={n} initial={{ y: -6, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 6, opacity: 0 }} transition={{ duration: 0.18, ease: "easeOut" }}>{n}</motion.span>
-  </AnimatePresence></span>;
-}
-
 function AddTask({ status }: { status: Task["status"] }) {
   const board = useBoard();
   const [title, setTitle] = useState("");
@@ -200,7 +194,7 @@ function Column({ status, tasks, dragging, reduce }: { status: Task["status"]; t
   const { setNodeRef, isOver } = useDroppable({ id: `column:${status}`, data: { type: "column", status, projectKey: board.selectedKey } });
   const id = `column-${status.replace(" ", "-").toLowerCase()}`;
   return <section ref={setNodeRef} className="task-column" aria-labelledby={id} data-over={dragging === "task" && isOver}>
-    <h2 id={id}>{status}<Count n={tasks.length} /></h2>
+    <h2 id={id}>{status}<RollingNumber value={tasks.length} className="group-count" /></h2>
     <SortableContext items={tasks.map((t) => `task:${t.id}`)} strategy={verticalListSortingStrategy}>
       <ul className="task-list"><AnimatePresence initial={false}>{tasks.map((t) => <TaskCard key={t.id} task={t} dragging={dragging} reduce={reduce} />)}</AnimatePresence></ul>
     </SortableContext>

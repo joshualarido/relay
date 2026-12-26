@@ -9,7 +9,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { AlertCircle, Archive, ArchiveRestore, ArrowDown, ArrowUp, CalendarDays, Check, ChevronRight, CircleDot, Folder, GripVertical, Inbox, PanelRight, Pause, Play, Plus, Trash2 } from "lucide-react";
 import type { Project } from "@/lib/db/schema";
 import { NO_PROJECT, isEmptyActiveProject, isTaskUnscheduled, projectGroups, type Summary } from "@/lib/project-board";
-import { Reveal, usePresenceMotion } from "../presence";
+import { Reveal, RollingNumber, usePresenceMotion } from "../presence";
 import { useBoard, type BoardApi } from "./projects-view";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./item-menu";
 
@@ -55,8 +55,9 @@ export function projectMenu(board: BoardApi, project: Project): MenuEntry[] {
 function RowBody({ id, name, summary, emptyActive, icon }: { id: string; name: string; summary: Summary; emptyActive?: boolean; icon?: React.ReactNode }) {
   const board = useBoard();
   return <button type="button" className="project-row-main" data-project-row={id} aria-current={board.selectedKey === id ? "true" : undefined} onClick={() => board.select(id)}>
-    <span className="project-row-title">{icon}<span className="project-row-name">{name}</span></span>
-    <Progress summary={summary} />
+    <span className="project-row-title">{icon}<span className="project-row-name">{name}</span>
+      {summary.total > 0 && <span className="project-row-count" aria-hidden="true">{summary.done}/{summary.total}</span>}</span>
+    {summary.total > 0 && <Progress summary={summary} />}
     {emptyActive && <span className="row-meta is-empty-active"><AlertCircle size={12} aria-hidden="true" />No active tasks</span>}
     <DeadlineMeta next={summary.next} today={board.today} />
   </button>;
@@ -128,7 +129,7 @@ function Group({ status, projects, dragging }: { status: Project["status"]; proj
       <button type="button" className="group-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         <ChevronRight size={14} aria-hidden="true" />{status}
       </button>
-      <span className="group-count">{projects.length}</span>
+      <RollingNumber value={projects.length} className="group-count" />
     </h2>
     <Reveal show={open}><SortableContext items={projects.map((p) => `project:${p.id}`)} strategy={verticalListSortingStrategy}>
       <ul className="project-rows"><AnimatePresence initial={false}>{projects.map((p) => <ProjectRow key={p.id} project={p} dragging={dragging} />)}</AnimatePresence></ul>

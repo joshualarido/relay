@@ -6,6 +6,7 @@
   --background: #FAFAF9;
   --foreground: #1A1B1F;
   --card: #FFFFFF;
+  --segment: #FFFFFF;
   --secondary: #F0F0EE;
   --muted-foreground: #62656D;
   --border: #E4E4E1;
@@ -37,6 +38,7 @@
     --background: #141519;
     --foreground: #E9E9EC;
     --card: #1B1C21;
+    --segment: #3A3D47;
     --secondary: #23252B;
     --muted-foreground: #9DA0AA;
     --border: #2B2D34;
@@ -63,6 +65,7 @@
   --background: #141519;
   --foreground: #E9E9EC;
   --card: #1B1C21;
+  --segment: #3A3D47;
   --secondary: #23252B;
   --muted-foreground: #9DA0AA;
   --border: #2B2D34;
@@ -250,6 +253,7 @@ progress::-moz-progress-bar { background: var(--primary); }
 .form-dialog[data-state=closed] { animation: pop-out 130ms ease-in forwards; }
 .form-dialog > h2:first-child, .form-dialog h2 { font-size: 1.0625rem; }
 .capture-dialog > h2 { margin-bottom: 16px; }
+.form-dialog:focus, .detail-sheet:focus { outline: none; }
 .dialog-close { position: absolute; top: 12px; right: 12px; padding: 8px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
@@ -275,11 +279,11 @@ progress::-moz-progress-bar { background: var(--primary); }
 .view-switch { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px; background: var(--secondary); align-self: flex-start; }
 .view-switch > button { min-height: 34px; padding: 6px 12px; border-radius: 7px; color: var(--muted-foreground); }
 .view-switch > button:hover { background: transparent; color: var(--foreground); }
-.view-switch > button[aria-pressed=true], .view-switch > button[aria-checked=true] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.view-switch > button[aria-pressed=true], .view-switch > button[aria-checked=true] { background: var(--segment); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
 
 /* Calendar */
 .calendar-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
-.calendar-controls h2 { font-size: 1.0625rem; }
+.calendar-controls h2 { margin: 0; font-size: 1.0625rem; }
 .calendar-toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .calendar-date { display: flex; gap: 8px; max-width: 100%; }
 .calendar-date input { min-width: 0; width: auto; }
@@ -715,7 +719,7 @@ a.glance-next:hover, a.glance-next:focus-visible { border-color: var(--primary);
 .momentum-hero { display: flex; flex-direction: column; gap: 10px; }
 .momentum-score-row { display: flex; align-items: flex-end; gap: 8px; }
 .momentum-score-row > .momentum-denom, .momentum-score-row > .momentum-status { margin-bottom: 4px; }
-.momentum-number-wrap { display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 128px; }
+.momentum-number-wrap { display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-end; }
 .momentum-flame { margin-bottom: 4px; pointer-events: none; }
 .momentum-number { font-size: 2.25rem; line-height: 1; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .momentum-denom { font-size: .875rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
@@ -724,7 +728,7 @@ a.glance-next:hover, a.glance-next:focus-visible { border-color: var(--primary);
 .momentum-status[data-status="building"] { background: color-mix(in srgb, var(--project-deadline) 16%, transparent); color: var(--project-deadline); }
 .momentum-track { height: 6px; border-radius: 999px; background: var(--secondary); overflow: hidden; }
 .momentum-track > span { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width 240ms cubic-bezier(0.2, 0, 0, 1); }
-.momentum-breakdown { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: .8125rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.momentum-breakdown { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .8125rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .momentum-caption { font-size: .75rem; color: var(--muted-foreground); }
 .momentum-run { font-size: .8125rem; font-weight: 500; color: var(--foreground); font-variant-numeric: tabular-nums; }
 .momentum-run[data-broken=true] { color: var(--warning); }
@@ -798,7 +802,8 @@ a.glance-next:hover, a.glance-next:focus-visible { border-color: var(--primary);
 .list-create { min-height: 40px; flex: 1; min-width: 0; }
 .project-group > h2 { display: flex; align-items: center; gap: 6px; font-size: .8125rem; color: var(--muted-foreground); font-weight: 500; padding: 0 8px 6px; }
 .project-group[data-over=true] { background: var(--secondary); border-radius: 10px; }
-.group-count { margin-left: auto; font-weight: 400; font-size: .75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; display: inline-flex; overflow: hidden; }
+.group-count { margin-left: auto; font-weight: 400; font-size: .75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.rolling-number { position: relative; display: inline-flex; overflow: clip; overflow-clip-margin: 1px; font-variant-numeric: tabular-nums; }
 .group-toggle { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 4px 0; color: inherit; font: inherit; }
 .group-toggle svg { transition: transform .15s ease-out; }
 .group-toggle[aria-expanded=true] svg { transform: rotate(90deg); }
@@ -820,6 +825,7 @@ a.glance-next:hover, a.glance-next:focus-visible { border-color: var(--primary);
 .project-row-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .project-row-icon { color: var(--muted-foreground); flex-shrink: 0; }
 .project-row[data-selected=true] .project-row-icon { color: var(--primary); }
+.project-row-count { margin-left: auto; padding-left: 8px; flex-shrink: 0; font-size: .75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .project-row-name { font-weight: 500; overflow-wrap: anywhere; line-height: 1.35; }
 .project-row[data-selected=true] .project-row-name { font-weight: 600; }
 .progress-line { display: block; }
@@ -952,8 +958,8 @@ a.glance-next:hover, a.glance-next:focus-visible { border-color: var(--primary);
 .detail-complete-pill { display: inline-flex; align-items: center; gap: 5px; font-size: .75rem; font-weight: 500; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--control-border); background: none; color: var(--foreground); }
 .detail-complete-pill:hover, .detail-complete-pill[data-done=true] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); }
 .detail-props { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; border-top: 1px solid var(--border); }
-.detail-prop-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px 12px; align-items: center; }
-.detail-prop-label { display: inline-flex; align-items: center; gap: 7px; font-size: .8125rem; color: var(--muted-foreground); font-weight: 400; }
+.detail-prop-row { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+.detail-prop-label { white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; font-size: .8125rem; color: var(--muted-foreground); font-weight: 400; }
 .detail-prop-value { min-width: 0; }
 .detail-props input[type="date"],
 .detail-props input[type="datetime-local"],
@@ -995,7 +1001,7 @@ a.glance-next:hover, a.glance-next:focus-visible { border-color: var(--primary);
 @media (max-width: 760px) {
   .projects-split { display: block; height: auto; }
   .projects-split[data-level=list] .board-pane, .projects-split[data-level=board] .list-pane { display: none; }
-  .list-pane { border: 0; padding: 16px 12px; overflow: visible; }
+  .list-pane { border: 0; padding: 16px; overflow: visible; }
   .board-pane { padding: 8px 16px 24px; overflow: visible; gap: 20px; }
   .board-back { display: inline-flex; align-items: center; gap: 2px; align-self: flex-start; min-height: 44px; margin-left: -8px; padding: 0 8px; border: 0; background: none; color: var(--muted-foreground); font: inherit; }
   .board-title { font-size: 1.5rem; }
@@ -1030,13 +1036,13 @@ a.glance-next:hover, a.glance-next:focus-visible { border-color: var(--primary);
 .calendar-frame[data-view="Agenda"] .calendar-record-title { flex: 1; min-width: 0; font-weight: 500; }
 .calendar-frame[data-view="Agenda"] .calendar-record-tag { display: block; flex-shrink: 0; white-space: nowrap; font-size: .6875rem; color: var(--muted-foreground); }
 /* Week: one-week day grid, no time rows. Cards stack per day and carry their own duration. */
-.calendar-frame[data-view="Week"] .calendar-day-cell { min-height: 60vh; }
+.calendar-frame[data-view="Week"] .calendar-day-cell { min-height: max(320px, calc(100dvh - 318px)) !important; } /* the calendar library sets 0 */
 .calendar-frame[data-view="Week"] .calendar-record { gap: 2px; padding: 5px 7px; }
 .calendar-frame[data-view="Week"] .calendar-record-title { font-weight: 500; overflow-wrap: anywhere; }
 .calendar-frame[data-view="Week"] .calendar-record-tag { display: block; font-size: .6875rem; color: var(--muted-foreground); }
 .calendar-frame[data-view="Week"] .calendar-record-tag.is-all-day { display: none; }
 .agenda-day-label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--foreground); }
-.agenda-today-pill { padding: 1px 8px; border-radius: 999px; background: var(--foreground); color: var(--background); font-size: .6875rem; font-weight: 600; }
+.agenda-today-pill { padding: 1px 8px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: .6875rem; font-weight: 600; }
 
 /* Sticky calendar chrome: frame must not be a scroll container on desktop. */
 @media (min-width: 761px) { .calendar-frame { overflow: visible; } }
@@ -1047,9 +1053,11 @@ a.glance-next:hover, a.glance-next:focus-visible { border-color: var(--primary);
   position: sticky; top: 0; z-index: 5; background: var(--card) !important;
 }
 
-/* Agenda rows: no dividers, timed rows indented, all-day flush. */
+/* Agenda rows: one left edge; the "No time set" label takes its own line. */
 .calendar-frame[data-view="Agenda"] .agenda-item { border: 0 !important; padding: 3px 12px !important; background: transparent !important; }
-.calendar-frame[data-view="Agenda"] .agenda-item.is-timed { padding-left: 36px !important; }
+.calendar-frame[data-view="Agenda"] .agenda-item-inner { display: flex !important; flex-wrap: wrap !important; min-width: 0; padding: 0 !important; }
+.calendar-frame[data-view="Agenda"] .agenda-item-inner > .calendar-record { flex: 1 1 100%; min-width: 0; }
+.calendar-frame[data-view="Agenda"] .agenda-item-inner > .agenda-group-label { flex: 1 0 100%; padding: 12px 0 6px; }
 .calendar-frame[data-view="Agenda"] .agenda-item-before { display: none !important; }
 .calendar-frame[data-view="Agenda"] .agenda-day [role=list] { padding: 6px 0; }
 .calendar-frame[data-view="Agenda"] .agenda-day { border: 0 !important; }
@@ -1276,7 +1284,13 @@ a.glance-next:hover, a.glance-next:focus-visible { border-color: var(--primary);
 .capture-footer .capture-chips { flex: 1; min-width: 0; }
 .capture-footer > button[type="submit"] { margin-left: auto; min-height: 40px; }
 @media (max-width: 520px) {
-  .capture-props .detail-prop-row { grid-template-columns: 1fr; gap: 4px; }
+  .detail-prop-row { grid-template-columns: 112px minmax(0, 1fr); }
+  .capture-props { gap: 4px; }
+  .capture-props .detail-prop-row { grid-template-columns: 88px minmax(0, 1fr); gap: 4px 8px; }
+  /* The Duration row below already says how long the type takes. */
+  .capture-type-minutes { display: none; }
+  /* The save button stays in reach while the fields scroll, e.g. above the keyboard. */
+  .capture-footer { position: sticky; bottom: -24px; margin-bottom: -24px; padding-bottom: 24px; background: var(--card); z-index: 1; }
 }
 
 /* Native checkboxes match the task completion checkbox */
@@ -1458,20 +1472,31 @@ body.is-touch-card-dragging .project-row { touch-action: none; }
   /* Week + Month: cards become colour blocks with just their icon; the title is in the aria-label and opens on tap. */
   .calendar-frame:is([data-view="Week"], [data-view="Month"]) .calendar-record {
     flex-direction: row; align-items: center; justify-content: center; gap: 2px;
-    min-height: 22px; padding: 3px 0 !important; border-left-width: 0; border-top: 3px solid var(--record-color); border-radius: 4px;
+    min-height: 22px; padding: 4px 1px 4px 3px !important; border-left-width: 2px; border-radius: 4px;
   }
-  .calendar-frame:is([data-view="Week"], [data-view="Month"]) .calendar-record-title,
-  .calendar-frame:is([data-view="Week"], [data-view="Month"]) .calendar-record-tag,
-  .calendar-frame:is([data-view="Week"], [data-view="Month"]) .calendar-record-meta time { display: none; }
-  .calendar-frame:is([data-view="Week"], [data-view="Month"]) .calendar-record-meta { gap: 2px; }
-  .calendar-frame[data-view="Week"] .calendar-record { min-height: 30px; }
-  .calendar-frame[data-view="Week"] .calendar-day-cell { min-height: 40vh; }
+  /* Narrow columns: the title is what identifies a card, so it gets the room; colour and the label keep the type. */
+  .calendar-frame:is([data-view="Week"], [data-view="Month"]) .calendar-record-meta,
+  .calendar-frame:is([data-view="Week"], [data-view="Month"]) .calendar-record-tag { display: none; }
+  .calendar-frame:is([data-view="Week"], [data-view="Month"]) .calendar-record-title { font-size: .6875rem; line-height: 1.25; }
+  .calendar-frame[data-view="Month"] .calendar-record-title { text-overflow: clip; }
+  .calendar-frame[data-view="Week"] .calendar-record { min-height: 44px; }
+  .calendar-frame[data-view="Week"] .calendar-record-title { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; hyphens: auto; }
+  .calendar-frame[data-view="Week"] .calendar-day-cell { min-height: max(280px, calc(100dvh - 392px)) !important; }
+  .calendar-frame .calendar-today-word { display: none; }
+  /* One toolbar row: views, then filter and schedule as icons (their names stay for screen readers). */
+  .calendar-controls { flex-wrap: nowrap; gap: 8px; }
+  .calendar-toolbar-right { flex-wrap: nowrap; }
+  .calendar-toolbar-right > button { width: 44px; min-height: 40px; padding: 0; }
+  .calendar-toolbar-right > button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .calendar-toolbar-right > button[data-active], .calendar-toolbar-right > button[aria-pressed=true] { border-color: var(--primary); color: var(--primary); }
+  .calendar-period > :first-child { min-width: 0; }
+  .calendar-period button { min-width: 40px; padding-inline: 10px; }
+  .agenda-today-pill { display: none; } /* the date is already on screen and the row is narrow */
   .calendar-capacity-of { display: none; }
   .calendar-capacity-pill { font-size: .625rem; padding-inline: 4px; }
 
   /* Agenda: tighter rows, keep time on one line. */
   .calendar-frame[data-view="Agenda"] .calendar-record { gap: 10px; padding: 7px 10px; }
-  .calendar-frame[data-view="Agenda"] .agenda-item.is-timed { padding-left: 24px !important; }
   .calendar-frame[data-view="Agenda"] .calendar-record-meta:has(time) { min-width: 0; }
 
   /* Today: glance cards stack; queue rows put the type pill under the title. */
@@ -1675,3 +1700,79 @@ body.is-touch-card-dragging .project-row { touch-action: none; }
   .habit-row-streak { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .habit-box, .habit-day-mark { transition: none; } }
+
+/* Touch and feel: controls answer the finger, ticks land, segments slide. Individual transform properties, so nothing
+   here overrides a transform another rule or a drag has set. */
+[data-slot=button] { transition: background-color .15s ease-out, color .15s ease-out, border-color .15s ease-out, scale .12s ease-out; }
+.icon-button, .chip, .weekday-chip, .toggle-button, .detail-complete-pill, .tab-link svg, .tab-capture span, .habit-box, .habit-day-mark, .complete-task { transition: background-color .15s ease-out, color .15s ease-out, border-color .15s ease-out, scale .12s ease-out; }
+[data-slot=button]:active:not(:disabled), .chip:active, .toggle-button:active, .detail-complete-pill:active { scale: .97; }
+.icon-button:active, .weekday-chip:active, .tab-link:active svg, .tab-capture:active span, .habit-check:active .habit-box, .habit-day:active .habit-day-mark, .complete-task:active { scale: .88; }
+.habit-box svg, .habit-day-mark svg { scale: .3; opacity: 0; transition: scale .28s cubic-bezier(0.34, 1.7, 0.64, 1), opacity .12s ease-out; }
+[aria-checked=true] > .habit-box svg, [aria-checked=true] > .habit-day-mark svg { scale: 1; opacity: 1; }
+.habit-check-name, .contribution-cell { transition: color .2s ease-out, background-color .3s ease-out; }
+
+/* The selected segment slides to its new place. Browsers without anchor scoping keep the plain highlight. */
+@supports (anchor-scope: --segment) {
+  .view-switch { position: relative; anchor-scope: --segment; isolation: isolate; }
+  .view-switch > button[aria-pressed=true], .view-switch > button[aria-checked=true] { anchor-name: --segment; background: transparent; box-shadow: none; }
+  .view-switch:has(> button:is([aria-pressed=true], [aria-checked=true]))::before {
+    content: ""; position: absolute; z-index: -1; position-anchor: --segment; inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    border-radius: 7px; background: var(--segment); box-shadow: 0 1px 2px rgb(0 0 0 / .12); transition: inset .22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* The whole row opens the item; the grip and the checkbox stay on top of it. */
+.today-row.queue-row, .today-queue-done .today-row, .timeline-row { position: relative; }
+:is(.today-row.queue-row, .today-queue-done .today-row, .timeline-row) .task-title::after { content: ""; position: absolute; inset: 0; }
+.queue-row > .queue-drag-handle, .queue-row > div:has(> .complete-task) { position: relative; z-index: 1; }
+
+.section .stack > [data-slot=button], .section.stack > div > [data-slot=button] { align-self: flex-start; }
+
+/* Dialogs centre in the part of the screen the keyboard leaves free. */
+.form-dialog, .detail-sheet, .alerts-sheet {
+  top: calc(16px + var(--view-top, 0px)); bottom: calc(16px + var(--keyboard, 0px));
+  max-height: calc(100dvh - 32px - var(--view-top, 0px) - var(--keyboard, 0px)); overscroll-behavior: contain;
+}
+
+@media (pointer: coarse) {
+  /* Under 16px, iOS zooms the page when a field takes focus. */
+  input:not([type=checkbox]), select, textarea, .detail-props input, .detail-props select, .schedule-search input { font-size: 16px; }
+  .icon-button { width: 40px; height: 40px; }
+  .weekday-chip { width: 36px; height: 36px; }
+  .recurrence-weekdays { gap: 6px; }
+  /* Small boxes keep their size but take a finger-sized tap. */
+  .complete-task { position: relative; }
+  .complete-task::after { content: ""; position: absolute; inset: -10px; }
+  .glance-edit-hours { position: relative; }
+  .glance-edit-hours::after { content: ""; position: absolute; inset: -10px; }
+  .habit-name { min-height: 32px; }
+  input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
+}
+@media (hover: none) {
+  /* Rows drag by long press, and projects change status from the ⋯ menu. */
+  .queue-drag-handle:not(:focus-visible) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .project-quick-switch { display: none; }
+}
+@media (max-width: 760px) {
+  .desktop-only { display: none; }
+  .page { min-height: calc(100dvh - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); } /* less the header and tab bar, so short screens do not scroll */
+  .mobile-header { height: calc(52px + env(safe-area-inset-top)); padding-top: calc(4px + env(safe-area-inset-top)); }
+  .workspace-main { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+  .today-row.queue-row { grid-template-columns: auto minmax(0, 1fr); min-height: 60px; }
+  .today-row.queue-row .task-type-pill { grid-column: 2; }
+  /* On a phone the list is its own screen, so no row is "current". */
+  .projects-split[data-level=list] .project-row[data-selected=true]:not([data-empty-active=true]):not([data-unscheduled=true]) { border-color: var(--border); background: var(--card); }
+  .projects-split[data-level=list] .project-row[data-selected=true]::before { display: none; }
+  .project-row { align-items: center; }
+  .project-row-main { min-height: 52px; justify-content: center; }
+  .row-tools { padding: 0 4px 0 0; }
+  .working-hours-row { gap: 8px; }
+  .working-hours-row > .checkbox-row { flex: 0 0 112px; min-height: 40px; }
+  .working-hours-row > .working-hours-range { flex: 1; min-width: 0; }
+  .working-hours-range input { min-width: 0; flex: 1; width: 100%; padding-inline: 8px; text-align: center; }
+  .detail-props .view-switch { flex-wrap: nowrap; }
+  .detail-props .view-switch > button { padding-inline: 9px; }
+  .duration-field input { width: 60px; }
+  .habit-list { margin-top: 24px; }
+  .list-pane .list-head { padding-inline: 0; }
+}
