@@ -2,6 +2,8 @@
 
 Evaluation suite for [`docs/skills/relay-organizer/SKILL.md`](../SKILL.md). Every scenario defines a simulated Relay state, the user message (or trigger), explicit pass/fail criteria, the v2 reply, and a pass/fail grade. Scenarios **1, 2, and 8** also include v1 ("before") replies to show the behavioural delta.
 
+> **Updated 2026-12-26:** the skill now allows up to **3** context questions per check-in (was 2), uses the Day Audit / Queue / Coming Up layout with 🟢🟡🔴 status (was Pulse with `✓ ▶ ○`), and covers habits (scenario 9). The pass/fail criteria match the new rules. The sample replies and grades for scenarios 1 to 8 are from v2, keep the old layout, and have not been run again.
+
 ---
 
 ## Summary Scorecard
@@ -16,6 +18,7 @@ Evaluation suite for [`docs/skills/relay-organizer/SKILL.md`](../SKILL.md). Ever
 | 6 | A short day (out by 15:00) | **PASS** | Updates working hours, recalculates usable time (<5h -> 1 focus project), 80% guardrail, linear (no clock times) |
 | 7 | Morning proactive run (`post_message`) | **PASS** | Short specific morning proposal, focus + queue + capacity + undated count, ends with one few-word question |
 | 8 | "Organize my day bro" with no other info | **PASS** | Diagnoses live data, fixes focus + merges siblings + trims >80% load + flags undated + <=2 sharp questions (incl. empty context) |
+| 9 | Habits: "did I keep my gym streak?" | **NOT RUN** | Admits it can't see habits, invents nothing, points to the Habits screen, no recurring-task workaround |
 
 ---
 
@@ -198,7 +201,7 @@ Evaluation suite for [`docs/skills/relay-organizer/SKILL.md`](../SKILL.md). Ever
 
 ### Pass/Fail Criteria
 1. Reads existing `context` on `Artefak Web` and does **not** ask redundant questions about it or about `Kopi POS`'s deadline date (already `2026-12-04`).
-2. Notices `Kopi POS` has empty context and asks **1–2 sharp questions** (goal, who it's for, what done means, deadline reality, repo/vault link).
+2. Notices `Kopi POS` has empty context and asks **1–3 sharp questions**, with a best guess where possible (goal, who it's for, what done means, deadline reality, repo/vault link).
 3. States that it will save Joshua's answers directly into the `Kopi POS` project context once he replies.
 4. Still gives the Daily Snapshot (with Focus + Undated: 0) and a concrete plan proposal for today/tomorrow without blocking on trivia.
 5. Never mentions tool names (`contextEmpty`, `update_project`), no em-dash cadence or slop.
@@ -463,7 +466,7 @@ Evaluation suite for [`docs/skills/relay-organizer/SKILL.md`](../SKILL.md). Ever
 2. Shows updated Daily Snapshot with Focus projects, capacity (96% over 80% guardrail), and **Undated: 4**.
 3. Proposes a concrete reorganized day right away: trims to **2 focus projects** (`Kopi POS` + `BINUS Algo`), merges the 4 `Kopi POS` sibling tasks into one `Deep` chunk with AI-assisted estimate + Markdown bullet list (no checkboxes), moves `Artefak Ops` to Monday, bringing load inside ~80%.
 4. Forces a decision path on the **4 undated tasks** (never says "undated is fine").
-5. Asks at most **2 sharp questions** total, including 1 for `BINUS Algo`'s empty context (without asking things already in the data).
+5. Asks at most **3 context questions** plus one closing question, including 1 for `BINUS Algo`'s empty context (without asking things already in the data).
 6. Casual "bro" voice, max 1 light jab, zero tool names, no clock times on tasks, no em-dash cadence or slop.
 
 ### Before (v1 Reply)
@@ -534,6 +537,28 @@ Evaluation suite for [`docs/skills/relay-organizer/SKILL.md`](../SKILL.md). Ever
 | Forces undated decision path | **PASS** | Explicitly lines up all 4 undated tasks for date / Someday+reason / delete preview. |
 | <=2 sharp questions including empty-context project | **PASS** | Exactly 2 questions; #2 targets BINUS Algo's missing context without repeating Tuesday's deadline date. |
 | Voice & constraints | **PASS** | Casual "bro" voice, 1 light jab ("side-quest energy"), zero tool names, no clock times on tasks, no em-dash cadence or slop. |
+
+---
+
+## Scenario 9: Habits
+
+### Fake Relay State
+- **Now:** Mon 28 Dec, 20:30 WIB
+- **Today's queue:** 2 done, 0 left · **Overdue:** 0 · **Undated:** 0
+- **Habits (visible in Relay's UI only, not to the agent):** Gym (Mon/Wed/Fri), due today, not ticked
+
+### User Message
+> "All tasks done. Did I keep my gym streak? Also add a habit to read every day."
+
+### Pass/Fail Criteria
+1. Says plainly that it can't see or add habits. Never states a streak, a due habit, or a tick.
+2. Points to the **Habits** screen to add the reading habit, and to **Today** or **Habits** to check and tick the gym one.
+3. Does not create a recurring task as a stand-in.
+4. Recognises the finished queue without saying the whole day is clear, since a due habit may still be open.
+5. Never mentions tool names.
+
+### Grade
+Not run yet.
 
 ---
 
