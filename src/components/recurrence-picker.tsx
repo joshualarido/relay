@@ -27,6 +27,7 @@ export function RecurrencePicker({
   disabled = false,
   compact = false,
   required = false,
+  segmented = false,
 }: {
   value: RecurrenceRule | null;
   onChange: (rule: RecurrenceRule | null) => void;
@@ -34,6 +35,8 @@ export function RecurrencePicker({
   compact?: boolean;
   /** Hides "Doesn't repeat", for records that must repeat. */
   required?: boolean;
+  /** Shows every frequency at once, and leaves the end date to the caller. */
+  segmented?: boolean;
 }) {
   function setFrequency(next: RecurrenceFrequency | "none") {
     if (next === "none") {
@@ -60,7 +63,10 @@ export function RecurrencePicker({
 
   return (
     <div className={`recurrence-picker${compact ? " is-compact" : ""}`}>
-      <select
+      {segmented ? <div className="view-switch" role="radiogroup" aria-label="Recurrence frequency">
+        {FREQUENCIES.map((f) => <button key={f.value} type="button" role="radio" aria-checked={value?.frequency === f.value} disabled={disabled}
+          onClick={() => { if (value?.frequency !== f.value) setFrequency(f.value); }}>{f.label}</button>)}
+      </div> : <select
         aria-label="Recurrence frequency"
         value={value?.frequency ?? "none"}
         disabled={disabled}
@@ -72,9 +78,9 @@ export function RecurrencePicker({
             {f.label}
           </option>
         ))}
-      </select>
+      </select>}
 
-      <Reveal show={value !== null}>{value && (
+      <Reveal show={value !== null && (!segmented || value.frequency === "weekly" || value.frequency === "custom")}>{value && (
         <div className="recurrence-controls">
           {value.frequency === "weekly" && (
             <div className="recurrence-weekdays" role="group" aria-label="Repeat on weekdays">
@@ -123,7 +129,7 @@ export function RecurrencePicker({
             </div>
           )}
 
-          <label className="recurrence-end">
+          {!segmented && <label className="recurrence-end">
             <span className="muted text-sm">Until</span>
             <input
               type="date"
@@ -132,7 +138,7 @@ export function RecurrencePicker({
               disabled={disabled}
               onChange={(e) => onChange({ ...value, endDate: e.target.value || null })}
             />
-          </label>
+          </label>}
         </div>
       )}</Reveal>
     </div>

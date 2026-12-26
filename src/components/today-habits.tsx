@@ -13,7 +13,8 @@ export function TodayHabits({ today, habits }: { today: string; habits: DueHabit
   const saved = useMemo(() => new Set(habits.filter((h) => h.done).map((h) => tickKey(h.id, today))), [habits, today]);
   const { isDone, setDone, errors } = useHabitTicks(saved);
   return <AnimatePresence initial={false}>{habits.length > 0 && <PresenceItem as="section" key="habits" className="today-section today-habits" aria-labelledby="today-habits-heading">
-    <h2 id="today-habits-heading">Habits</h2>
+    <div className="today-habits-head"><h2 id="today-habits-heading">Habits</h2>
+      <span className="today-meta"><RollingNumber value={habits.filter((h) => isDone(h.id, today)).length} /> of {habits.length} done</span></div>
     <ul className="today-list"><AnimatePresence initial={false}>
       {habits.map((h) => {
         const checked = isDone(h.id, today), streak = h.streakBefore + (checked ? 1 : 0);

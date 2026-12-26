@@ -7,7 +7,7 @@ import { RollingNumber } from "../presence";
 
 const WEEKS = 53;
 // Match .habit-grid in globals.css: the weekday label column, the gap and the smallest readable cell.
-const LABEL_WIDTH = 28, GAP = 3, CELL_MIN = 13;
+const LABEL_WIDTH = 34, GAP = 3, CELL_MIN = 13;
 const LABELLED_WEEKDAYS: Record<number, string> = { 1: "Mon", 3: "Wed", 5: "Fri" };
 
 const utc = (date: string) => new Date(`${date}T12:00:00Z`);
@@ -75,16 +75,13 @@ export function HabitTracker({ habits, options, selectedId, onSelect, today, wee
     months.set(d.date.slice(0, 7), { due: month.due + d.due, done: month.done + d.done });
   }
 
-  return <section className="habit-tracker" aria-label="Tracker">
+  return <section className="habit-tracker" aria-label="Past year">
     <div className="habit-tracker-head">
-      <div>
-        <p className="habit-streak"><strong><RollingNumber value={streaks.current} /></strong> {single ? "in a row" : "day streak"}</p>
-        <p className="habit-best">Best {streaks.best}</p>
-      </div>
-      <select aria-label="Show in tracker" value={selectedId ?? ""} onChange={(e) => onSelect(e.target.value || null)}>
+      <select aria-label="Show the past year for" value={selectedId ?? ""} onChange={(e) => onSelect(e.target.value || null)}>
         <option value="">All habits</option>
         {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </select>
+      <p className="habit-streak"><span><strong><RollingNumber value={streaks.current} /></strong> {single ? "in a row" : `day${streaks.current === 1 ? "" : "s"} with everything done`}</span><span>Best <strong>{streaks.best}</strong></span></p>
     </div>
     <div className="habit-grid-fit" ref={ref}>
       <div className="habit-grid" role="img" aria-label={`Past year: ${done} of ${due} kept.`} {...tipHandlers}

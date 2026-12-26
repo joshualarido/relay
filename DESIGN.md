@@ -70,6 +70,10 @@ Sentence case everywhere. No all-caps labels.
   canvas.
 - Calendar: hairline grid, today marked with a subtle fill, items rendered as
   tinted chips with a colour mark and an icon.
+- Habits: the list comes first, with today as the heaviest mark. Kept days join
+  into a tinted chain (a band for days in a row, a line across days with nothing
+  due); solid accent is only for today. The year grid sits under the list.
+  Tasks have square checkboxes and habits have round ones.
 
 ## Components and states
 

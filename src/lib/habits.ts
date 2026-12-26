@@ -135,6 +135,29 @@ export function habitStreaks(habits: readonly Pick<HabitWithDays, "schedule" | "
   return { current: run, best };
 }
 
+/** How a day joins its neighbour in a row of days: a band between two kept days, a line across days with nothing due. */
+export type ChainLink = "band" | "line" | null;
+export type ChainDay = { date: string; due: boolean; done: boolean; left: ChainLink; right: ChainLink };
+
+/**
+ * The days from `from` to `to` with the links that show an unbroken run. A run reaches today while today is still open,
+ * since today breaks nothing until it is over. A run that began earlier is only seen if its last due day is within two months.
+ */
+export function habitChain(habit: Pick<HabitWithDays, "schedule" | "doneDates">, from: string, to: string, today: string): ChainDay[] {
+  const kept = new Set(habit.doneDates), start = dayNumber(from) - 62, days: ChainDay[] = [];
+  let last = -1;
+  for (let i = 0, end = dayNumber(to); start + i <= end; i++) {
+    const date = dayString(start + i), due = isHabitDue(habit.schedule, date), done = due && kept.has(date);
+    days.push({ date, due, done, left: null, right: null });
+    if (!due) continue;
+    if (last >= 0 && days[last].done && (done || date === today)) {
+      for (let j = last; j < i; j++) days[j].right = days[j + 1].left = done && i - last === 1 ? "band" : "line";
+    }
+    last = i;
+  }
+  return days.slice(62);
+}
+
 /** Grid shade: null when nothing was due, 0 when none was kept, then up to a third, up to two thirds, under all, and 4 for all. */
 export function habitDayLevel({ due, done }: Pick<HabitDay, "due" | "done">): null | 0 | 1 | 2 | 3 | 4 {
   if (due === 0) return null;

@@ -61,14 +61,16 @@ export function HabitForm({ open, habit, today, onClose }: { open: boolean; habi
           document.querySelector<HTMLElement>(habit ? `[data-habit="${habit.id}"] .habit-name` : "#new-habit")?.focus();
         }}>
         <Dialog.Close className="icon-button sheet-close" aria-label="Close details" disabled={pending}><X size={18} aria-hidden="true" /></Dialog.Close>
-        <Dialog.Title asChild><h2 className="sheet-title">{habit ? habit.name : "New habit"}</h2></Dialog.Title>
+        <Dialog.Title asChild><h2 className="sheet-title">{habit ? "Edit habit" : "New habit"}</h2></Dialog.Title>
         <form className="habit-form" onSubmit={submit}><fieldset disabled={pending}>
           <div className="sheet-field"><label className="sheet-label" htmlFor="habit-name">Name</label>
             <input id="habit-name" ref={nameInput} value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} {...invalid("name")} />{problem("name")}</div>
           <div className="sheet-field" role="group" aria-labelledby="habit-repeat"><span id="habit-repeat" className="sheet-label">Repeat</span>
-            <RecurrencePicker value={rule} onChange={(next) => { if (next) setRule(next); }} required />{problem("recurrenceRule")}</div>
-          <div className="sheet-field"><label className="sheet-label" htmlFor="habit-start">Start date</label>
-            <input id="habit-start" className="habit-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required {...invalid("startDate")} />{problem("startDate")}</div>
+            <RecurrencePicker value={rule} onChange={(next) => { if (next) setRule(next); }} required segmented /></div>
+          <div className="habit-dates"><div className="sheet-field"><label className="sheet-label" htmlFor="habit-start">Starts</label>
+            <input id="habit-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required {...invalid("startDate")} />{problem("startDate")}</div>
+            <div className="sheet-field"><label className="sheet-label" htmlFor="habit-end">Ends (optional)</label>
+            <input id="habit-end" type="date" value={rule.endDate ?? ""} min={startDate} onChange={(e) => setRule({ ...rule, endDate: e.target.value || null })} {...invalid("recurrenceRule")} />{problem("recurrenceRule")}</div></div>
           {error && <p role="alert" className="error-message">{error}</p>}
           <div className="sheet-actions habit-form-actions">
             <Dialog.Close asChild><Button variant="outline" type="button">Cancel</Button></Dialog.Close>

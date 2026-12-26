@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { nextOccurrenceDate, type RecurrenceRule } from "@/lib/recurrence";
 import {
-  addDays, canonicalRule, changeSchedule, habitDayLevel, habitDays, habitStreaks, isHabitDue, ruleLandsOn, trackerStart, weekdayOf,
+  addDays, canonicalRule, changeSchedule, habitChain, habitDayLevel, habitDays, habitStreaks, isHabitDue, ruleLandsOn, trackerStart, weekdayOf,
   type HabitSchedule,
 } from "@/lib/habits";
 
@@ -101,5 +101,19 @@ describe("streaks and shading", () => {
   it("starts the tracker on a week boundary a year back", () => {
     for (const weekStart of [0, 1, 6]) expect(weekdayOf(trackerStart("2026-12-25", weekStart))).toBe(weekStart);
     expect(trackerStart("2026-12-25", 1)).toBe("2025-12-22");
+  });
+});
+
+describe("chain links", () => {
+  const links = (h: ReturnType<typeof habit>, from: string, to: string, today: string) => habitChain(h, from, to, today).map((d) => [d.left, d.right]);
+
+  it("joins kept neighbours with a band and breaks at a missed day", () => {
+    const h = habit(start("2026-12-21", daily), "2026-12-21", "2026-12-22", "2026-12-24");
+    expect(links(h, "2026-12-21", "2026-12-25", "2026-12-26")).toEqual([[null, "band"], ["band", null], [null, null], [null, null], [null, null]]);
+  });
+
+  it("runs a line over days with nothing due, up to an open today", () => {
+    const h = habit(start("2026-12-14", mwf), "2026-12-21", "2026-12-23");
+    expect(links(h, "2026-12-22", "2026-12-25", "2026-12-25")).toEqual([["line", "line"], ["line", "line"], ["line", "line"], ["line", null]]);
   });
 });
